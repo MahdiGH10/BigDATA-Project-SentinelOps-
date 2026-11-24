@@ -33,8 +33,8 @@ regex rule editor (part of 36) → 41 snooze/comments (keep ack/resolve).
 Small briefs (≤ 1–2 h of work, ≤ 5 files) — free models fail on big ones.
 
 ## Your touch (what makes this *your* project)
-- **Authorship**: every commit is `Mahdi Gharbi <mgharbi031@gmail.com>`. Claude Code attribution is off
-  (`.claude/settings.json` → `attribution`) and the hook strips any AI trailer as a second lock.
+- **Authorship**: every commit is `Mahdi Gharbi <mgharbi031@gmail.com>`. The `commit-msg` hook strips any
+  AI co-author trailer, whatever tool adds it.
 - **Decisions are yours**: briefs list the options; you pick before implementation. Log them in `docs/JOURNAL.md`.
 - **Write the detection logic yourself** (SCRUM-39: brute-force window/threshold, allowed countries). It's ~40 lines
   and it's the first thing a professor will ask about.
