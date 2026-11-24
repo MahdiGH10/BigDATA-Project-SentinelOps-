@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# SentinelOps commit-msg hook
+#  1) strips any AI attribution trailers (Mahdi is the only author)
+#  2) requires a Jira key: "SCRUM-NN: summary" (merges/reverts are allowed)
+set -euo pipefail
+msg_file="$1"
+
+# 1) remove AI attribution lines, whatever tool added them
+tmp="$(mktemp)"
+grep -viE '^(co-authored-by:.*(claude|anthropic|copilot|cursor|noreply@anthropic)|claude-session:|.*generated with \[?claude)' "$msg_file" > "$tmp" || true
+# trim trailing blank lines
+sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$tmp" > "$msg_file"
+rm -f "$tmp"
+
+# 2) enforce the Jira key on the subject line
+subject="$(grep -v '^#' "$msg_file" | head -n1)"
+if [[ "$subject" =~ ^(Merge|Revert|fixup!|squash!) ]]; then exit 0; fi
+if ! [[ "$subject" =~ ^SCRUM-[0-9]+:\ .+ ]]; then
+  echo "✖ Commit subject must look like: SCRUM-21: add upload validation" >&2
+  echo "  got: $subject" >&2
+  exit 1
+fi

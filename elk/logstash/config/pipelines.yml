@@ -1,0 +1,9 @@
+# One pipeline per source format. All share 90-normalize (schema) and 99-output (ES).
+- pipeline.id: csv
+  path.config: "/usr/share/logstash/pipeline/{01-csv,90-normalize,99-output}.conf"
+- pipeline.id: json
+  path.config: "/usr/share/logstash/pipeline/{02-json,90-normalize,99-output}.conf"
+- pipeline.id: txt
+  path.config: "/usr/share/logstash/pipeline/{03-txt,90-normalize,99-output}.conf"
+- pipeline.id: stream
+  path.config: "/usr/share/logstash/pipeline/{04-stream,90-normalize,99-output}.conf"

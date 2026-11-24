@@ -1,0 +1,141 @@
+name: sentinelops
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  elasticsearch:
+    <<: *restart
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false        # local dev only; ES is never published (ADR-6)
+      - ES_JAVA_OPTS=-Xms${ES_HEAP} -Xmx${ES_HEAP}
+      - cluster.name=sentinelops
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+    networks: [backend]
+
+  es-init:                       # one-shot: installs the index template, then exits
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION}
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    volumes:
+      - ./elk/elasticsearch/security-logs-template.json:/init/template.json:ro
+    entrypoint: >
+      bash -c "curl -fsS -X PUT http://elasticsearch:9200/_index_template/security-logs
+      -H 'Content-Type: application/json' -d @/init/template.json && echo ' template installed'"
+    restart: "no"
+    networks: [backend]
+
+  kibana:
+    <<: *restart
+    image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION}
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - TELEMETRY_OPTIN=false
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:5601:5601"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:5601/api/status | grep -q available || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 40
+    networks: [backend]
+
+  logstash:
+    <<: *restart
+    image: docker.elastic.co/logstash/logstash:${ELASTIC_VERSION}
+    environment:
+      - LS_JAVA_OPTS=-Xms${LS_HEAP} -Xmx${LS_HEAP}
+      - XPACK_MONITORING_ENABLED=false
+      - ES_HOST=http://elasticsearch:9200
+    volumes:
+      - ./elk/logstash/config/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
+      - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - ./data/watch:/data/watch          # webapp atomically moves files here (ADR-1)
+      - ls-data:/usr/share/logstash/data  # sincedb + queue
+    depends_on:
+      es-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9600/_node/pipelines || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+    networks: [backend]
+
+  mongodb:
+    <<: *restart
+    image: mongo:7
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USER}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    networks: [backend]
+
+  webapp:
+    <<: *restart
+    build: ./webapp
+    env_file: .env
+    environment:
+      - ES_URL=http://elasticsearch:9200
+      - MONGO_URL=mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/?authSource=admin
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - WATCH_DIR=/data/watch
+      - STAGING_DIR=/data/staging
+    volumes:
+      - ./data:/data                      # ONE mount so staging → watch is an atomic rename (ADR-1)
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+      mongodb: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+
+  # Added in Sprint 3/4 stories:
+  #   worker   (SCRUM-37) alert evaluation + RQ jobs — same image as webapp, different command
+  #   mailpit  (SCRUM-40) demo SMTP sink, UI on 127.0.0.1:8025
+  #   generator(SCRUM-43) live auth-log stream → logstash:5044
+
+volumes:
+  es-data:
+  ls-data:
+  mongo-data:
+  redis-data:
+
+networks:
+  backend:

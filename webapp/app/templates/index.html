@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelOps</title>
+  <script src="https://cdn.tailwindcss.com/3.4.10"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen grid place-items-center">
+  <main class="text-center space-y-3">
+    <h1 class="text-3xl font-semibold tracking-tight">SentinelOps</h1>
+    <p class="text-slate-400">Authentication security monitoring · ELK</p>
+    <p id="health" class="text-sm text-slate-500">checking dependencies…</p>
+  </main>
+  <script>
+    fetch('/health').then(r => r.json()).then(d => {
+      document.getElementById('health').textContent =
+        d.status + ' — ' + Object.entries(d.dependencies).map(([k, v]) => k + ': ' + v).join(' · ');
+    });
+  </script>
+</body>
+</html>

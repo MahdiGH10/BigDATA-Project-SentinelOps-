@@ -1,0 +1,53 @@
+{
+  "index_patterns": ["security-logs-*"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "refresh_interval": "1s"
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "event": {
+          "properties": {
+            "id":       { "type": "keyword" },
+            "ingested": { "type": "date" },
+            "category": { "type": "keyword" },
+            "type":     { "type": "keyword" },
+            "action":   { "type": "keyword" },
+            "outcome":  { "type": "keyword" },
+            "dataset":  { "type": "keyword" }
+          }
+        },
+        "log":     { "properties": { "level": { "type": "keyword" } } },
+        "source": {
+          "properties": {
+            "ip": { "type": "ip" },
+            "geo": {
+              "properties": {
+                "country_iso_code": { "type": "keyword" },
+                "location":         { "type": "geo_point" }
+              }
+            }
+          }
+        },
+        "destination": {
+          "properties": {
+            "ip":   { "type": "ip" },
+            "port": { "type": "integer" }
+          }
+        },
+        "user":    { "properties": { "name": { "type": "keyword" } } },
+        "service": { "properties": { "name": { "type": "keyword" } } },
+        "host":    { "properties": { "name": { "type": "keyword" } } },
+        "url":     { "properties": { "path": { "type": "keyword" } } },
+        "message": { "type": "text" },
+        "file":    { "properties": { "id": { "type": "keyword" } } },
+        "tags":    { "type": "keyword" }
+      }
+    }
+  }
+}
