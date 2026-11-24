@@ -1,4 +1,4 @@
-# SentinelOps — project brain for Claude Code
+# SentinelOps — project brain for coding agents (opencode)
 
 Read this file fully before any work. Owner and sole author: **Mahdi Gharbi** (ITBS, Mini-Projet ELK, Scenario C).
 Deadline: **Mon 30 Nov 2026** (hard). Today's plan is in `docs/PLAYBOOK.md`.
@@ -50,23 +50,13 @@ docs/                     PLAYBOOK, architecture, journal
 `make up` · `make down` · `make ps` · `make logs s=logstash` · `make test` · `make seed` · `make hooks`
 
 ## Workflow (mandatory)
-- Every change belongs to a Jira story `SCRUM-NN` (project "BigData project", board 1, cloud site mgharbi031.atlassian.net).
-- Branch: `feat/SCRUM-NN-short-slug` (or `fix/`, `docs/`, `chore/`). Never commit directly to `main`.
-- Commit message: `SCRUM-NN: imperative summary` (≤72 chars), body explains WHY.
-- **No AI attribution anywhere**: no `Co-Authored-By`, no "Generated with Claude Code", no session links,
-  in commits, PRs, code comments or docs. Mahdi is the author. The `.githooks/commit-msg` hook enforces this.
-- Before committing: `make test` must pass; `docker compose config -q` must pass.
-- PR via `gh pr create` using `.github/pull_request_template.md`. Mahdi reviews and merges himself.
-- Jira via the Atlassian MCP: move story to *In Progress* when starting, comment the PR link,
-  move to *Done* only after Mahdi merged (`/done`).
-- Use the commands: `/story SCRUM-NN`, `/done SCRUM-NN`, `/standup`, `/explain <topic>`.
-
-## Working with Mahdi
-- He is the engineer; you are the implementer. Before coding a story, show a **≤10-line plan** and wait for "go".
-- At real design decisions (schema change, rule logic, thresholds, UX choice) stop and ask with 2–3 options + your pick.
-- Leave the core detection logic (`webapp/app/alerting/rules.py`, when created) for Mahdi to write or approve line by line.
-- After each story append 3–5 lines to `docs/JOURNAL.md`: what was built, why, what Mahdi should be able to explain at the defense.
-- Keep replies short. No essays.
+- Work arrives as a **task brief** (`docs/briefs/SCRUM-NN.md`) written by the tech lead. Implement exactly that brief:
+  only the files it lists, the contracts it gives, and make its tests pass. Do not refactor unrelated code.
+- If the brief is unclear or contradicts this file, STOP and ask. Never invent fields, endpoints or services.
+- Branch: `feat/SCRUM-NN-short-slug`. Never commit to `main`.
+- Commit: `SCRUM-NN: imperative summary` (hook-enforced). No AI attribution lines anywhere.
+- Done = `make test` passes + `docker compose config -q` passes + every checkbox in the brief's "Done when".
+- Finish by printing: files changed, test output, anything you could not do.
 
 ## Coding conventions
 Python: type hints, small functions, `ruff`-clean, no print (use `logging`). Flask blueprints per domain.

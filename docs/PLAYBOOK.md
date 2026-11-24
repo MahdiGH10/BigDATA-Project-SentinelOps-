@@ -18,35 +18,28 @@ Safety net: tag **`v0.9-mvp` on Fri 27** = mandatory modules M1–M5 (15/20). Ev
 **Cut order if behind** (drop from the top): 46 browser notifications → 42 escalation → 47 latency test →
 regex rule editor (part of 36) → 41 snooze/comments (keep ack/resolve).
 
-## The loop for every story (Claude Code)
-```
-/story SCRUM-21     # reads Jira, In Progress, branch, plan → you say "go" → code + tests → PR + Jira comment
-(review the PR on GitHub, run it, merge it yourself)
-/done SCRUM-21      # sync main, Jira → Done, next story
-```
-Start of day: `/standup` (paste it to the teacher if he asks). Before the defense: `/explain <module>`.
+## Roles
+- **Claude (claude.ai)** — tech lead: writes each task brief + acceptance tests, reviews the PR, updates Jira.
+- **opencode + free model** — implementer: executes one brief at a time, makes the tests pass.
+- **Mahdi** — engineer/owner: decides, runs, reviews, merges, demos.
 
-## How Jira stays updated
-- Claude Code talks to Jira through the official **Atlassian plugin** (enabled in `.claude/settings.json`;
-  first run: `/mcp` → atlassian → log in).
-- Status moves: To Do → In Progress (`/story`) → Done (`/done`, only after *you* merged).
-- Every PR link and test evidence is commented on the issue → the teacher sees traceability.
-- Optional, 2 min: install **GitHub for Atlassian** (Jira → Apps) so branches/commits/PRs with `SCRUM-NN`
-  appear in each issue's Development panel automatically.
+## The loop for every story
+1. Ask Claude: `brief SCRUM-NN` → it returns `docs/briefs/SCRUM-NN.md` (scope, files, contracts, tests, Done when).
+2. Save it, `git switch -c feat/SCRUM-NN-slug`, then in opencode: `Implement docs/briefs/SCRUM-NN.md`.
+3. `make test` → push → open PR (`gh pr create --fill`).
+4. Ask Claude: `review SCRUM-NN` (+ PR link or `git diff main` output) → fixes go back to opencode.
+5. You merge. Claude moves the Jira issue to Done and comments the PR link.
 
-## How GitHub stays updated
-- `main` is protected by habit: one branch per story, PR, you merge. CI (`.github/workflows/ci.yml`) runs tests on each PR.
-- Commit format `SCRUM-NN: summary` is enforced by `.githooks/commit-msg`.
-- Tags: `v0.9-mvp` (Fri 27), `v1.0` (Mon 30).
+Small briefs (≤ 1–2 h of work, ≤ 5 files) — free models fail on big ones.
 
 ## Your touch (what makes this *your* project)
 - **Authorship**: every commit is `Mahdi Gharbi <mgharbi031@gmail.com>`. Claude Code attribution is off
   (`.claude/settings.json` → `attribution`) and the hook strips any AI trailer as a second lock.
-- **Decisions are yours**: Claude stops at design choices with options; you pick. Log them in `docs/JOURNAL.md`.
+- **Decisions are yours**: briefs list the options; you pick before implementation. Log them in `docs/JOURNAL.md`.
 - **Write the detection logic yourself** (SCRUM-39: brute-force window/threshold, allowed countries). It's ~40 lines
   and it's the first thing a professor will ask about.
 - **Review every PR**: run it, read the diff, ask "why" in the PR. Merge yourself.
-- **Defense prep**: `/explain` each module once; you must be able to draw the architecture from memory.
+- **Defense prep**: ask Claude to quiz you on each module; you must be able to draw the architecture from memory.
 
 ## Run it
 ```bash
