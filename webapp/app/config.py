@@ -19,3 +19,8 @@ class Config:
     RECONCILE_STALL_S = float(os.getenv("RECONCILE_STALL_S", "120"))      # no new ES doc for this long => partial/failed
     RECONCILE_RECHECK_S = float(os.getenv("RECONCILE_RECHECK_S", "3600"))  # partial/failed are re-checked this long
     RECONCILE_BATCH = int(os.getenv("RECONCILE_BATCH", "200"))
+    # log search (SCRUM-24)
+    LOGS_DEFAULT_WINDOW_DAYS = int(os.getenv("LOGS_DEFAULT_WINDOW_DAYS", "30"))
+    LOGS_MAX_WINDOW_DAYS = int(os.getenv("LOGS_MAX_WINDOW_DAYS", "90"))
+    LOGS_EXPORT_MAX_ROWS = int(os.getenv("LOGS_EXPORT_MAX_ROWS", "10000"))
+    HISTORY_ASYNC = True  # save search_history in a background thread so a slow Mongo never delays a search
