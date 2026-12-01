@@ -12,11 +12,12 @@ def create_app(config: type = Config) -> Flask:
     app.config.from_object(config)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    from .routes import files, health, logs, pages
+    from .routes import files, health, logs, pages, stats
     app.register_blueprint(files.bp)
     app.register_blueprint(health.bp)
     app.register_blueprint(logs.bp)
     app.register_blueprint(pages.bp)
+    app.register_blueprint(stats.bp)
 
     if app.config["STARTUP_CHECK"]:
         from .startup import log_startup_connectivity
