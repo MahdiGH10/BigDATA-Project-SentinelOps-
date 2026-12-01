@@ -30,6 +30,8 @@ make seed && make ingest-sample && make count
 | `elk/logstash/pipeline/` | `01-csv` `02-json` `03-txt` `04-stream` + shared `90-normalize` `99-output` |
 | `webapp/` | Flask app + tests |
 | `scripts/gen_logs.py` | synthetic auth logs with brute-force / foreign-login / SQLi scenarios |
+| `compose/`, `env/` | dev / staging / prod overrides and env examples (`make up ENV=staging`) |
 | `docs/PLAYBOOK.md` | day-by-day plan and workflow |
+| `docs/ENVIRONMENTS.md`, `docs/GIT_WORKFLOW.md` | environments and branching model |
 
 Only ports 8000 and 5601 are published (localhost). ES security is disabled for local development only.
