@@ -14,3 +14,8 @@ class Config:
     ALLOWED_COUNTRIES = tuple(c.strip() for c in os.getenv("ALLOWED_COUNTRIES", "TN").split(",") if c.strip())
     INDEX_PATTERN = "security-logs-*"
     STARTUP_CHECK = os.getenv("STARTUP_CHECK", "1") == "1"  # log ES/Mongo/Redis reachability at boot
+    # ingestion reconciler (SCRUM-23)
+    RECONCILE_INTERVAL_S = float(os.getenv("RECONCILE_INTERVAL_S", "5"))
+    RECONCILE_STALL_S = float(os.getenv("RECONCILE_STALL_S", "120"))      # no new ES doc for this long => partial/failed
+    RECONCILE_RECHECK_S = float(os.getenv("RECONCILE_RECHECK_S", "3600"))  # partial/failed are re-checked this long
+    RECONCILE_BATCH = int(os.getenv("RECONCILE_BATCH", "200"))
