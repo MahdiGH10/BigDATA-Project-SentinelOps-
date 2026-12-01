@@ -39,7 +39,7 @@ Implement exactly that brief: only the files it lists, the contracts it gives.
 First show me a plan of at most 10 lines and wait for "go".
 After "go": write the code, run make test, fix until green.
 Rules: no refactoring outside the brief, no new dependencies unless the brief lists them,
-commit message "SCRUM-NN: <summary>", no AI attribution lines.
+commit message "type(scope): <summary>" (Conventional Commits, no Jira key), no AI attribution lines.
 At the end print: files changed, make test output, anything you could not do.
 ```
 

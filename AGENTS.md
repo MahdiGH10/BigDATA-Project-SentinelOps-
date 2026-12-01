@@ -54,7 +54,9 @@ docs/                     PLAYBOOK, architecture, journal
   only the files it lists, the contracts it gives, and make its tests pass. Do not refactor unrelated code.
 - If the brief is unclear or contradicts this file, STOP and ask. Never invent fields, endpoints or services.
 - Branch: `feat/SCRUM-NN-short-slug`. Never commit to `main`.
-- Commit: `SCRUM-NN: imperative summary` (hook-enforced). No AI attribution lines anywhere.
+- Commit: Conventional Commits, e.g. `feat(upload): add validation service` (types: feat, fix, docs, style, refactor,
+  perf, test, build, ci, chore, revert; hook-enforced). No Jira key in commit messages: the key lives in the branch name
+  and the PR description. No AI attribution lines anywhere.
 - Done = `make test` passes + `docker compose config -q` passes + every checkbox in the brief's "Done when".
 - Finish by printing: files changed, test output, anything you could not do.
 
