@@ -1,16 +1,24 @@
 """Upload API: POST /api/v1/files/validate, POST /api/v1/files, GET /api/v1/files (SCRUM-21)."""
 import os
+import re
 
 from flask import Blueprint, jsonify, request
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
-from ..services.uploads import STATUSES, StorageError, accept_upload, list_uploads
+from ..services.uploads import (
+    STATUSES,
+    StorageError,
+    accept_upload,
+    get_upload,
+    list_uploads,
+)
 from ..services.validation import ValidationError, detect_format, validate_stream
 
 bp = Blueprint("files", __name__, url_prefix="/api/v1/files")
 
 MAX_PAGE_SIZE = 100
+_FILE_ID = re.compile(r"[0-9a-f]{32}")
 
 
 def _error(status: int, name: str, detail: str):
@@ -88,3 +96,16 @@ def list_files():
         return _error(400, "Bad Request", str(exc))
     except StorageError as exc:
         return _error(503, "Service Unavailable", str(exc))
+
+
+@bp.get("/<file_id>")
+def get_file(file_id: str):
+    if not _FILE_ID.fullmatch(file_id):
+        return _error(404, "Not Found", "Unknown upload")
+    try:
+        doc = get_upload(file_id)
+    except StorageError as exc:
+        return _error(503, "Service Unavailable", str(exc))
+    if doc is None:
+        return _error(404, "Not Found", "Unknown upload")
+    return jsonify(doc)

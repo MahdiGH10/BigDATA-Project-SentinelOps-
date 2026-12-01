@@ -81,9 +81,13 @@ def _insert(doc: dict[str, Any]) -> None:
         raise StorageError("MongoDB is unavailable") from exc
 
 
-def _set_status(file_id: str, status: str, **fields: Any) -> bool:
+def _set_status(file_id: str, status: str, expect: str | None = None, **fields: Any) -> bool:
+    """Set the status (only if it is currently `expect`, when given). True = Mongo answered, even if nothing matched."""
+    flt: dict[str, Any] = {"file_id": file_id}
+    if expect:
+        flt["status"] = expect  # the reconciler may already have moved the upload on (SCRUM-23)
     try:
-        _collection().update_one({"file_id": file_id}, {"$set": {"status": status, **fields}})
+        _collection().update_one(flt, {"$set": {"status": status, **fields}})
         return True
     except PyMongoError as exc:
         log.error("mongo status update %s -> %s failed: %s", file_id, status, exc)
@@ -122,7 +126,7 @@ def accept_upload(stream: BinaryIO, client_name: str, fmt: str) -> dict[str, Any
         staged.unlink(missing_ok=True)
         raise StorageError("Could not hand the file to Logstash") from exc
 
-    queued = _set_status(file_id, "queued", queued_at=_now())
+    queued = _set_status(file_id, "queued", expect="validated", queued_at=_now())
     if not queued:  # the file is already being ingested; do not claim a state Mongo does not have
         log.warning("file %s is in the watch folder but its Mongo status is still 'validated'", file_id)
     return {
@@ -134,10 +138,19 @@ def accept_upload(stream: BinaryIO, client_name: str, fmt: str) -> dict[str, Any
 
 def _public(doc: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in doc.items() if k != "_id"}
-    for key in ("created_at", "queued_at"):
+    for key in ("created_at", "queued_at", "progress_at", "indexed_at", "reconciled_at"):
         if isinstance(out.get(key), datetime):
             out[key] = iso(out[key])
     return out
+
+
+def get_upload(file_id: str) -> dict[str, Any] | None:
+    try:
+        doc = _collection().find_one({"file_id": file_id})
+    except PyMongoError as exc:
+        log.error("mongo lookup failed: %s", exc)
+        raise StorageError("MongoDB is unavailable") from exc
+    return _public(doc) if doc else None
 
 
 def list_uploads(page: int, page_size: int, status: str | None) -> dict[str, Any]:
