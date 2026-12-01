@@ -12,3 +12,4 @@ class Config:
     MAX_CONTENT_LENGTH = int(os.getenv("MAX_UPLOAD_MB", "50")) * 1024 * 1024
     ALLOWED_COUNTRIES = tuple(c.strip() for c in os.getenv("ALLOWED_COUNTRIES", "TN").split(",") if c.strip())
     INDEX_PATTERN = "security-logs-*"
+    STARTUP_CHECK = os.getenv("STARTUP_CHECK", "1") == "1"  # log ES/Mongo/Redis reachability at boot
