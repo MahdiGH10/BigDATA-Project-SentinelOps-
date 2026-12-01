@@ -1,0 +1,19 @@
+# PROD: tagged releases only. Limits sized for an 8 GB single host; raise them on a bigger one.
+# Ports bind to 127.0.0.1 (put nginx/TLS in front if exposed). Use:  make up ENV=prod
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+services:
+  elasticsearch: { logging: *logging, restart: always, deploy: { resources: { limits: { memory: 3g } } } }
+  logstash:      { logging: *logging, restart: always, deploy: { resources: { limits: { memory: 1536m } } } }
+  kibana:        { logging: *logging, restart: always, deploy: { resources: { limits: { memory: 1g } } } }
+  mongodb:       { logging: *logging, restart: always, deploy: { resources: { limits: { memory: 768m } } } }
+  redis:         { logging: *logging, restart: always, deploy: { resources: { limits: { memory: 256m } } } }
+  webapp:
+    logging: *logging
+    restart: always
+    deploy: { resources: { limits: { memory: 768m } } }
+    read_only: true
+    tmpfs: [/tmp]
+    command: ["gunicorn", "-b", "0.0.0.0:8000", "-w", "4", "--timeout", "60", "--access-logfile", "-", "app:create_app()"]

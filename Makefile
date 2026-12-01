@@ -1,20 +1,32 @@
-.PHONY: setup up down ps logs test seed ingest-sample count reset hooks
+.PHONY: setup up down ps logs test seed ingest-sample count reset hooks config-all check-env
+
+# Environment: make <target> ENV=dev|staging|prod   (default dev)
+#   dev     -> .env          + compose/dev.yml      (hot reload, debug)
+#   staging -> .env.staging  + compose/staging.yml  (prod-like, ports 8100/5701)
+#   prod    -> .env.prod     + compose/prod.yml     (limits, read-only webapp)
+ENV ?= dev
+ENV_FILE := $(if $(filter dev,$(ENV)),.env,.env.$(ENV))
+DC = docker compose --env-file $(ENV_FILE) -f docker-compose.yml -f compose/$(ENV).yml
 
 setup:            ## one-time: hooks, author, .env, data dirs
 	./scripts/setup-dev.sh
 
-up:               ## start the whole stack
-	docker compose up -d --build
-	@echo "web http://localhost:8000  ·  kibana http://localhost:5601"
+check-env:        ## fail if the env file is missing or still has placeholder secrets
+	@test -f $(ENV_FILE) || { echo "x $(ENV_FILE) missing: cp $(if $(filter dev,$(ENV)),.env.example,env/$(ENV).env.example) $(ENV_FILE)"; exit 1; }
+	@if [ "$(ENV)" != "dev" ] && grep -qi 'change-me' $(ENV_FILE); then echo "x $(ENV_FILE) still contains change-me placeholders"; exit 1; fi
+
+up: check-env     ## start the whole stack for ENV
+	$(DC) up -d --build
+	@set -a; . ./$(ENV_FILE); set +a; echo "[$(ENV)] web http://localhost:$${WEB_PORT:-8000}  ·  kibana http://localhost:$${KIBANA_PORT:-5601}"
 
 down:
-	docker compose down
+	$(DC) down
 
 ps:
-	docker compose ps
+	$(DC) ps
 
 logs:             ## make logs s=logstash
-	docker compose logs -f --tail=100 $(s)
+	$(DC) logs -f --tail=100 $(s)
 
 test:
 	cd webapp && python -m pytest -q
@@ -29,10 +41,16 @@ ingest-sample:    ## drop the samples into the watch folders (until the upload U
 	  echo "$$fmt → $$id"; done
 
 count:            ## docs indexed in ES
-	docker compose exec elasticsearch curl -s 'localhost:9200/security-logs-*/_count?pretty'
+	$(DC) exec -T elasticsearch curl -s 'localhost:9200/security-logs-*/_count?pretty'
 
-reset:            ## DANGER: wipe all volumes
-	docker compose down -v
+reset:            ## DANGER: wipe all volumes of ENV
+	$(DC) down -v
+
+config-all:       ## validate every environment's compose config (used by CI)
+	docker compose --env-file .env.example -f docker-compose.yml -f compose/dev.yml config -q
+	docker compose --env-file env/staging.env.example -f docker-compose.yml -f compose/staging.yml config -q
+	docker compose --env-file env/prod.env.example -f docker-compose.yml -f compose/prod.yml config -q
+	@echo "OK: dev, staging, prod compose configs are valid"
 
 hooks:
 	git config core.hooksPath .githooks && chmod +x .githooks/*

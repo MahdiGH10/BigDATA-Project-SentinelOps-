@@ -1,4 +1,4 @@
-name: sentinelops
+name: ${COMPOSE_PROJECT_NAME:-sentinelops}   # one project (and volume set) per environment
 
 x-restart: &restart
   restart: unless-stopped
@@ -42,7 +42,7 @@ services:
     depends_on:
       elasticsearch: { condition: service_healthy }
     ports:
-      - "127.0.0.1:5601:5601"
+      - "${BIND_ADDR:-127.0.0.1}:${KIBANA_PORT:-5601}:5601"
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:5601/api/status | grep -q available || exit 1"]
       interval: 15s
@@ -104,8 +104,12 @@ services:
   webapp:
     <<: *restart
     build: ./webapp
-    env_file: .env
     environment:
+      - APP_ENV=${APP_ENV:-dev}
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
+      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-50}
+      - ALLOWED_COUNTRIES=${ALLOWED_COUNTRIES:-TN}
+      - MONGO_DB=${MONGO_DB:-sentinelops}
       - ES_URL=http://elasticsearch:9200
       - MONGO_URL=mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/?authSource=admin
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -114,7 +118,7 @@ services:
     volumes:
       - ./data:/data                      # ONE mount so staging → watch is an atomic rename (ADR-1)
     ports:
-      - "127.0.0.1:8000:8000"
+      - "${BIND_ADDR:-127.0.0.1}:${WEB_PORT:-8000}:8000"
     depends_on:
       elasticsearch: { condition: service_healthy }
       mongodb: { condition: service_healthy }

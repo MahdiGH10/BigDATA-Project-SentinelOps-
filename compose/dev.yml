@@ -1,0 +1,9 @@
+# DEV: hot reload, debug on, local code mounted into the webapp container.
+# Ports stay private (ADR-6). Use:  make up            (ENV=dev is the default)
+services:
+  webapp:
+    environment:
+      - FLASK_DEBUG=1
+    volumes:
+      - ./webapp:/srv                    # edit code on the host, gunicorn reloads it
+    command: ["gunicorn", "-b", "0.0.0.0:8000", "-w", "1", "--reload", "--timeout", "60", "app:create_app()"]
