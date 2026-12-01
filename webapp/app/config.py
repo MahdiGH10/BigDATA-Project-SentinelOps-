@@ -24,3 +24,9 @@ class Config:
     LOGS_MAX_WINDOW_DAYS = int(os.getenv("LOGS_MAX_WINDOW_DAYS", "90"))
     LOGS_EXPORT_MAX_ROWS = int(os.getenv("LOGS_EXPORT_MAX_ROWS", "10000"))
     HISTORY_ASYNC = True  # save search_history in a background thread so a slow Mongo never delays a search
+    # health checks and stats (SCRUM-25)
+    LOGSTASH_URL = os.getenv("LOGSTASH_URL", "http://logstash:9600")  # internal monitoring API (compose service name)
+    LOGSTASH_PIPELINES = tuple(p.strip() for p in os.getenv("LOGSTASH_PIPELINES", "csv,json,txt,stream").split(",") if p.strip())
+    STATS_CACHE_TTL_S = int(os.getenv("STATS_CACHE_TTL_S", "30"))
+    STATS_DEFAULT_DAYS = int(os.getenv("STATS_DEFAULT_DAYS", "30"))
+    STATS_MAX_DAYS = int(os.getenv("STATS_MAX_DAYS", "90"))
