@@ -1,8 +1,9 @@
 name: ci
 on:
   pull_request:
+    branches: [main, staging, develop]
   push:
-    branches: [main]
+    branches: [main, staging, develop]
 
 jobs:
   test:
@@ -14,4 +15,10 @@ jobs:
           python-version: "3.12"
       - run: pip install -r webapp/requirements.txt
       - run: cd webapp && pytest -q
-      - run: cp .env.example .env && docker compose config -q
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate dev, staging and prod compose configs
+        run: make config-all
