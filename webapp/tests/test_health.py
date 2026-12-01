@@ -1,4 +1,5 @@
 import pytest
+
 from app import create_app
 from app.routes import health as health_mod
 
