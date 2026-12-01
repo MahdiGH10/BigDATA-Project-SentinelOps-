@@ -3,7 +3,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from pymongo.errors import PyMongoError
+from fakes import FakeCollection
 
 from app import create_app
 from app.config import Config
@@ -13,60 +13,6 @@ from app.services.validation import CSV_HEADER
 HEADER = ",".join(CSV_HEADER)
 CSV_ROW = "2026-11-21T23:45:54Z,INFO,ssh,web-01,login,success,10.0.1.153,charlie,22,/ssh,Login successful"
 GOOD_CSV = f"{HEADER}\n{CSV_ROW}\n{CSV_ROW}\nbad,row\n".encode()
-
-
-class FakeCursor:
-    def __init__(self, docs):
-        self.docs = list(docs)
-
-    def sort(self, key, direction):
-        self.docs.sort(key=lambda d: d[key], reverse=direction < 0)
-        return self
-
-    def skip(self, n):
-        self.docs = self.docs[n:]
-        return self
-
-    def limit(self, n):
-        self.docs = self.docs[:n]
-        return self
-
-    def __iter__(self):
-        return iter(dict(d) for d in self.docs)
-
-
-class FakeCollection:
-    def __init__(self):
-        self.docs: list[dict] = []
-        self.down = False
-
-    def _check(self):
-        if self.down:
-            raise PyMongoError("mongo down")
-
-    def create_index(self, *_a, **_k):
-        self._check()
-
-    def insert_one(self, doc):
-        self._check()
-        self.docs.append(dict(doc))
-
-    def update_one(self, flt, update):
-        self._check()
-        for doc in self.docs:
-            if all(doc.get(k) == v for k, v in flt.items()):
-                doc.update(update["$set"])
-
-    def _match(self, query):
-        return [d for d in self.docs if all(d.get(k) == v for k, v in query.items())]
-
-    def count_documents(self, query):
-        self._check()
-        return len(self._match(query))
-
-    def find(self, query):
-        self._check()
-        return FakeCursor(self._match(query))
 
 
 @pytest.fixture
@@ -246,3 +192,40 @@ def test_list_mongo_down_is_503(env):
     client, col, _ = env
     col.down = True
     assert client.get("/api/v1/files").status_code == 503
+
+
+# ---- get one + race with the reconciler (SCRUM-23) --------------------------------------------------------
+def test_get_one_returns_the_upload(env):
+    client, _, _ = env
+    fid = post(client, "/api/v1/files").get_json()["id"]
+    r = client.get(f"/api/v1/files/{fid}")
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["file_id"] == fid and body["status"] == "queued" and "_id" not in body
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", body["created_at"])
+
+
+@pytest.mark.parametrize("file_id", ["0" * 32, "ABC", "not-an-id", "validate", "G" * 32])
+def test_get_one_unknown_or_malformed_id_is_404_json(env, file_id):
+    client, _, _ = env
+    r = client.get(f"/api/v1/files/{file_id}")
+    assert r.status_code == 404 and r.get_json()["error"] == "Not Found"
+
+
+def test_get_one_mongo_down_is_503(env):
+    client, col, _ = env
+    col.down = True
+    assert client.get(f"/api/v1/files/{'a' * 32}").status_code == 503
+
+
+def test_queued_update_does_not_overwrite_a_later_status(env, monkeypatch):
+    client, col, _ = env
+    real_replace = uploads_mod.os.replace
+
+    def replace_then_reconciler_moves_on(src, dst):
+        real_replace(src, dst)
+        col.docs[0]["status"] = "processing"  # the reconciler got there before the API's final update
+
+    monkeypatch.setattr(uploads_mod.os, "replace", replace_then_reconciler_moves_on)
+    assert post(client, "/api/v1/files").status_code == 202
+    assert col.docs[0]["status"] == "processing"
