@@ -8,3 +8,6 @@ data/staging/
 data/samples/*
 !data/samples/.gitkeep
 .DS_Store
+.ruff_cache/
+.coverage
+htmlcov/
