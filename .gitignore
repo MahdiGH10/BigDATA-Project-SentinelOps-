@@ -11,3 +11,7 @@ data/samples/*
 .ruff_cache/
 .coverage
 htmlcov/
+
+# per-environment secrets (examples live in env/ and .env.example)
+.env.*
+!.env.example

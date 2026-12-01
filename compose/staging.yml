@@ -1,0 +1,16 @@
+# STAGING: prod-like (no debug, resource limits, rotated logs) on different ports and volumes,
+# so it can run next to dev on the same host. Use:  make up ENV=staging
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  elasticsearch: { logging: *logging, deploy: { resources: { limits: { memory: 2g } } } }
+  logstash:      { logging: *logging, deploy: { resources: { limits: { memory: 1g } } } }
+  kibana:        { logging: *logging, deploy: { resources: { limits: { memory: 1g } } } }
+  mongodb:       { logging: *logging, deploy: { resources: { limits: { memory: 512m } } } }
+  redis:         { logging: *logging, deploy: { resources: { limits: { memory: 256m } } } }
+  webapp:
+    logging: *logging
+    deploy: { resources: { limits: { memory: 512m } } }
+    command: ["gunicorn", "-b", "0.0.0.0:8000", "-w", "2", "--timeout", "60", "app:create_app()"]
