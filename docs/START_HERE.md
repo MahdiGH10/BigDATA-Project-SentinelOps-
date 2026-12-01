@@ -44,4 +44,4 @@ Then ask: **brief SCRUM-21** and the loop starts (see docs/PLAYBOOK.md).
 ## Rules for the coding agent
 - It never edits elk/ or docker-compose.yml while only verifying.
 - `git status` + `git diff` before every commit; you merge, not the agent.
-- One small story per session; commit format `SCRUM-NN: summary` (hook-enforced).
+- One small story per session; commit format `type(scope): summary`, e.g. `feat(upload): add validation service` (hook-enforced).
