@@ -17,13 +17,18 @@ def _check(name, fn) -> str:
         return "down"
 
 
-@bp.get("/health")
-def health():
-    deps = {
+def dependency_status() -> dict[str, str]:
+    """Probe every dependency; never raises (a failed probe is reported as "down")."""
+    return {
         "elasticsearch": _check("elasticsearch", lambda: es().ping()),
         "mongodb": _check("mongodb", lambda: mongo().command("ping").get("ok") == 1),
         "redis": _check("redis", lambda: cache().ping()),
     }
+
+
+@bp.get("/health")
+def health():
+    deps = dependency_status()
     down = [k for k, v in deps.items() if v == "down"]
     if not down:
         status, code = "healthy", 200

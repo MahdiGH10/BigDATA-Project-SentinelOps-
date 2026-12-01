@@ -16,6 +16,10 @@ def create_app(config: type = Config) -> Flask:
     app.register_blueprint(health.bp)
     app.register_blueprint(pages.bp)
 
+    if app.config["STARTUP_CHECK"]:
+        from .startup import log_startup_connectivity
+        log_startup_connectivity(app)
+
     @app.errorhandler(HTTPException)
     def json_errors(exc: HTTPException):
         return jsonify(error=exc.name, detail=exc.description), exc.code
