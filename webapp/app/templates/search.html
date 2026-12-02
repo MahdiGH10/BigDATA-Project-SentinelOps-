@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Explorer{% endblock %}
+{% block crumbs %}<li aria-hidden="true">/</li><li aria-current="page">Explorer</li>{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.dataTables.min.css">
+{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold">Explorer</h1>
+<p class="text-sm text-slate-500 mb-4">Recherche dans les journaux · 50 événements par page · export CSV filtré.</p>
+
+<form id="search-form" class="card">
+  <label class="block text-sm">Recherche libre
+    <input id="q" name="q" class="field" maxlength="200" placeholder="Rechercher message, utilisateur, service ou chemin…" autocomplete="off">
+  </label>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+    <label class="text-sm">Niveau
+      <select id="level" name="level" class="field">
+        <option value="">Tous</option>
+        <option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option><option>CRITICAL</option>
+      </select>
+    </label>
+    <label class="text-sm">Service
+      <select id="service" name="service" class="field"><option value="">Tous</option></select>
+    </label>
+    <label class="text-sm">Du <input type="date" id="from" name="from" class="field"></label>
+    <label class="text-sm">Au <input type="date" id="to" name="to" class="field"></label>
+  </div>
+  <p class="text-xs text-slate-500 mt-1">Par défaut les 30 derniers jours ; la période ne peut pas dépasser 90 jours.</p>
+  <div id="active-filters" class="flex flex-wrap gap-2 mt-2" aria-live="polite"></div>
+  <div class="flex flex-wrap gap-2 mt-3">
+    <button type="submit" class="btn btn-primary">Rechercher</button>
+    <button type="button" id="reset" class="btn btn-secondary">Réinitialiser</button>
+  </div>
+</form>
+
+<div class="flex flex-wrap items-center gap-3 mt-3">
+  <p id="summary" class="text-sm font-semibold" style="color: var(--teal)" aria-live="polite"></p>
+  <a id="export" class="btn btn-secondary ml-auto" href="/api/v1/logs/export" download>Exporter CSV &#8595;</a>
+</div>
+
+<section class="card mt-2">
+  <div class="table-wrap">
+    <table id="results" class="data-table">
+      <thead><tr><th scope="col">Date / heure</th><th scope="col">Niveau</th><th scope="col">Service</th><th scope="col">Message / contexte</th><th scope="col">Actions</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<dialog id="detail" class="card w-[min(40rem,95vw)] max-h-[85vh] overflow-auto backdrop:bg-black/40" aria-labelledby="detail-title">
+  <div class="flex items-start gap-3 mb-3">
+    <h2 id="detail-title" class="card-title mb-0">Détail de l'événement</h2>
+    <button type="button" id="detail-close" class="btn btn-secondary ml-auto">Fermer</button>
+  </div>
+  <div id="detail-body" class="table-wrap"></div>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
+{% endblock %}

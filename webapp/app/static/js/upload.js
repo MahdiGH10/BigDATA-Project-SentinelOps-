@@ -136,6 +136,8 @@
   }
 
   // ---- history --------------------------------------------------------------------------------------------
+  // a file's events can be old: search the widest window the API allows (90 days)
+  const logsLink = (fileId) => `/search?${new URLSearchParams({ file_id: fileId, from: new Date(Date.now() - 89 * 86400000).toISOString().slice(0, 10) })}`;
   const SORTABLE = ["original_name", "created_at", "size_bytes", "status", "rows_total"];
   const column = (fill) => ({ data: null, defaultContent: "", createdCell: (td, _data, row) => td.replaceChildren(...[fill(row)].flat()) });
 
@@ -169,8 +171,10 @@
         column((r) => document.createTextNode(SO.bytes(r.size_bytes))),
         column((r) => SO.statusBadge(r.status)),
         column((r) => document.createTextNode(`${SO.number(r.rows_indexed ?? 0)} / ${SO.number(r.rows_total)}${r.rows_rejected ? ` · ${r.rows_rejected} rejetée(s)` : ""}`)),
+        { ...column((r) => SO.el("a", { class: "underline", href: logsLink(r.file_id) }, "voir les logs")), orderable: false },
       ],
       language: {
+        thousands: "\u202f", // French digit grouping
         emptyTable: "Aucun fichier pour ces filtres.", processing: "Chargement…", info: "_START_–_END_ sur _TOTAL_ fichiers",
         infoEmpty: "0 fichier", paginate: { first: "«", previous: "‹", next: "›", last: "»" },
       },
