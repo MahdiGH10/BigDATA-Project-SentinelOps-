@@ -1,4 +1,6 @@
+import http.client
 import json
+import socket
 import time
 from types import SimpleNamespace
 
@@ -17,7 +19,9 @@ class Stub:
         self.es = "up"          # up | red | down | boom
         self.mongo = "up"       # up | down | boom
         self.redis = "up"       # up | down | boom
-        self.logstash = "up"    # up | red | missing | boom
+        self.logstash = "up"    # up | red | missing | boom | api_empty (accepts the connection, never answers)
+        self.tcp_open = False   # is the Logstash stream input port reachable?
+        self.tcp_calls = []
         self.delay = 0.0
 
     def install(self, monkeypatch):
@@ -56,6 +60,8 @@ class Stub:
             pause()
             if s.logstash == "boom":
                 raise TimeoutError("http://logstash:9600 timed out")
+            if s.logstash == "api_empty":
+                raise http.client.RemoteDisconnected("http://logstash:9600 closed the connection")
             if url.endswith("/_node/pipelines"):
                 loaded = ALL_PIPELINES[:-1] if s.logstash == "missing" else ALL_PIPELINES
                 return {"pipelines": {name: {} for name in loaded}}
@@ -65,6 +71,12 @@ class Stub:
         monkeypatch.setattr(health_mod, "mongo", lambda: DB())
         monkeypatch.setattr(health_mod, "cache", lambda: R())
         monkeypatch.setattr(health_mod, "_get_json", get_json)
+
+        def tcp_open(addr, timeout):
+            s.tcp_calls.append((addr, timeout))
+            return s.tcp_open
+
+        monkeypatch.setattr(health_mod, "_tcp_open", tcp_open)
 
 
 @pytest.fixture
@@ -145,6 +157,50 @@ def test_logstash_with_a_missing_pipeline_is_degraded(client, stub):
 def test_logstash_red_status_is_degraded(client, stub):
     stub.logstash = "red"
     assert call(client)[1]["checks"]["logstash"]["detail"] == "status red"
+
+
+# ---- Logstash monitoring API unreliable: honest fallback to the input port -------------------------------
+def test_api_broken_but_input_port_open_is_degraded_not_down(client, stub):
+    stub.logstash, stub.tcp_open = "api_empty", True
+    code, body = call(client)
+    assert (code, body["status"]) == (200, "degraded")
+    check = body["checks"]["logstash"]
+    assert check["status"] == "degraded" and check["detail"] == "monitoring API unresponsive; stream input accepting connections"
+
+
+def test_api_broken_and_port_closed_is_down(client, stub):
+    stub.logstash, stub.tcp_open = "api_empty", False
+    code, body = call(client)
+    assert (code, body["dependencies"]["logstash"]) == (200, "down")  # Logstash is not a critical dependency
+    assert body["checks"]["logstash"]["detail"] == "unreachable (RemoteDisconnected)"
+
+
+def test_a_working_api_never_triggers_the_port_check(client, stub):
+    stub.tcp_open = True
+    assert call(client)[1]["dependencies"]["logstash"] == "up"
+    assert stub.tcp_calls == []
+
+
+def test_fallback_uses_the_configured_address_and_a_short_timeout(app, client, stub):
+    app.config["LOGSTASH_INPUT_ADDR"] = "ls.example:5044"
+    stub.logstash = "api_empty"
+    call(client)
+    assert stub.tcp_calls == [("ls.example:5044", health_mod.LOGSTASH_TCP_TIMEOUT)]
+
+
+def test_worst_case_for_the_logstash_check_fits_in_the_hard_timeout():
+    assert health_mod.LOGSTASH_TIMEOUT + health_mod.LOGSTASH_TCP_TIMEOUT < health_mod.HARD_TIMEOUT
+
+
+def test_tcp_open_with_a_real_socket():
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        assert health_mod._tcp_open(f"127.0.0.1:{port}", 1.0) is True
+    assert health_mod._tcp_open(f"127.0.0.1:{port}", 1.0) is False  # nobody listening any more
+    assert health_mod._tcp_open("not-an-address", 1.0) is False
+    assert health_mod._tcp_open("127.0.0.1:notaport", 1.0) is False
 
 
 # ---- details, latency, secrecy ----------------------------------------------------------------------------

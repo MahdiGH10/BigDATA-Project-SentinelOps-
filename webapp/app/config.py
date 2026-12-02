@@ -26,6 +26,7 @@ class Config:
     HISTORY_ASYNC = True  # save search_history in a background thread so a slow Mongo never delays a search
     # health checks and stats (SCRUM-25)
     LOGSTASH_URL = os.getenv("LOGSTASH_URL", "http://logstash:9600")  # internal monitoring API (compose service name)
+    LOGSTASH_INPUT_ADDR = os.getenv("LOGSTASH_INPUT_ADDR", "logstash:5044")  # stream input: fallback when the API is unresponsive
     LOGSTASH_PIPELINES = tuple(p.strip() for p in os.getenv("LOGSTASH_PIPELINES", "csv,json,txt,stream").split(",") if p.strip())
     STATS_CACHE_TTL_S = int(os.getenv("STATS_CACHE_TTL_S", "30"))
     STATS_DEFAULT_DAYS = int(os.getenv("STATS_DEFAULT_DAYS", "30"))
