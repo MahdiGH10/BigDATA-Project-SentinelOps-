@@ -1,0 +1,114 @@
+{
+  "seed": 42,
+  "scenarios": [
+    "baseline",
+    "brute_force",
+    "sqli",
+    "port_scan",
+    "forbidden_country",
+    "sensitive_access",
+    "admin_abuse",
+    "volume_spike",
+    "silence"
+  ],
+  "count": 2000,
+  "days": 7,
+  "end": "2026-12-01T15:00:00Z",
+  "files": {
+    "authentication_events.csv": {
+      "events": 1604,
+      "malformed": 0
+    },
+    "authentication_events_malformed.csv": {
+      "events": 20,
+      "malformed": 2
+    },
+    "firewall_ids_events.jsonl": {
+      "events": 604,
+      "malformed": 0
+    },
+    "firewall_ids_events_malformed.jsonl": {
+      "events": 20,
+      "malformed": 2
+    },
+    "system_audit.txt": {
+      "events": 386,
+      "malformed": 0
+    },
+    "system_audit_malformed.txt": {
+      "events": 20,
+      "malformed": 2
+    }
+  },
+  "incidents": [
+    {
+      "type": "silence",
+      "expected_alert": "silence alarm: no events from vpn-gateway",
+      "service": "vpn-gateway",
+      "from": "2026-12-01T13:00:00Z",
+      "to": "2026-12-01T14:00:00Z",
+      "events_removed": 4
+    },
+    {
+      "type": "brute_force",
+      "expected_alert": "brute force: 5 failures from one IP within 5 minutes; simulated block",
+      "events": 9,
+      "from": "2026-12-01T13:10:25Z",
+      "to": "2026-12-01T13:12:15Z",
+      "ip": "45.155.205.65",
+      "user": "laurentnicole",
+      "failures": 8
+    },
+    {
+      "type": "sqli",
+      "expected_alert": "intrusion: SQL injection (CRITICAL)",
+      "events": 3,
+      "from": "2026-12-01T10:12:00Z",
+      "to": "2026-12-01T10:13:00Z",
+      "ip": "45.155.205.64"
+    },
+    {
+      "type": "port_scan",
+      "expected_alert": "firewall: one IP denied on many ports",
+      "events": 30,
+      "from": "2026-12-01T11:48:23Z",
+      "to": "2026-12-01T11:49:50Z",
+      "ip": "185.220.101.92",
+      "ports": 30
+    },
+    {
+      "type": "forbidden_country",
+      "expected_alert": "SOC: successful login from a non-allowed country",
+      "events": 1,
+      "from": "2026-12-01T10:36:37Z",
+      "to": "2026-12-01T10:36:37Z",
+      "ip": "185.220.101.230",
+      "user": "francois16"
+    },
+    {
+      "type": "sensitive_access",
+      "expected_alert": "sensitive access by an unusual user, outside office hours",
+      "events": 4,
+      "from": "2026-12-01T02:00:00Z",
+      "to": "2026-12-01T02:02:00Z",
+      "ip": "192.168.10.43",
+      "user": "francois16"
+    },
+    {
+      "type": "admin_abuse",
+      "expected_alert": "compliance: privilege escalation then audit logging disabled (CRITICAL)",
+      "events": 3,
+      "from": "2026-12-01T12:38:21Z",
+      "to": "2026-12-01T12:40:21Z",
+      "ip": "10.0.1.199",
+      "user": "margueriteda-costa"
+    },
+    {
+      "type": "volume_spike",
+      "expected_alert": "anomaly: sudden increase of event volume",
+      "events": 600,
+      "from": "2026-12-01T12:56:55Z",
+      "to": "2026-12-01T13:01:53Z"
+    }
+  ]
+}

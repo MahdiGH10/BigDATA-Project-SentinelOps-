@@ -1,4 +1,4 @@
-.PHONY: setup up down ps logs test seed ingest-sample count reset hooks config-all check-env
+.PHONY: sim sim-stream setup up down ps logs test seed ingest-sample count reset hooks config-all check-env
 
 # Environment: make <target> ENV=dev|staging|prod   (default dev)
 #   dev     -> .env          + compose/dev.yml      (hot reload, debug)
@@ -54,3 +54,14 @@ config-all:       ## validate every environment's compose config (used by CI)
 
 hooks:
 	git config core.hooksPath .githooks && chmod +x .githooks/*
+
+SCENARIO ?= baseline
+ARGS ?=
+
+sim:              ## files: make sim SCENARIO=brute_force,sqli ARGS="--count 2000"  -> data/sim/
+	@mkdir -p data/sim
+	$(DC) --profile sim run --rm --build sim generate --scenario $(SCENARIO) $(ARGS)
+
+sim-stream:       ## live: make sim-stream SCENARIO=baseline,port_scan ARGS="--rate 5 --duration 60"
+	@mkdir -p data/sim
+	$(DC) --profile sim run --rm --build sim stream --scenario $(SCENARIO) $(ARGS)

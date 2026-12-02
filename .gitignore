@@ -15,3 +15,4 @@ htmlcov/
 # per-environment secrets (examples live in env/ and .env.example)
 .env.*
 !.env.example
+data/sim/
