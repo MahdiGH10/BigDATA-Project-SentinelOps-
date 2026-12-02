@@ -6,7 +6,9 @@ from flask import Blueprint, jsonify, request
 from werkzeug.datastructures import FileStorage
 from werkzeug.utils import secure_filename
 
+from ..services.search import SearchError, parse_instant
 from ..services.uploads import (
+    SORT_FIELDS,
     STATUSES,
     StorageError,
     accept_upload,
@@ -83,6 +85,16 @@ def _int_arg(name: str, default: int, low: int, high: int) -> int:
     return value
 
 
+def _date_range():
+    """Optional upload-date filter: from / to (ISO-8601; a date-only 'to' includes the whole day)."""
+    raw_from, raw_to = request.args.get("from"), request.args.get("to")
+    start = parse_instant(raw_from, "from", end_of_day=False) if raw_from else None
+    end = parse_instant(raw_to, "to", end_of_day=True) if raw_to else None
+    if start and end and start > end:
+        raise ValidationError("'from' must not be after 'to'")
+    return start, end
+
+
 @bp.get("")
 def list_files():
     try:
@@ -91,8 +103,12 @@ def list_files():
         status = request.args.get("status") or None
         if status and status not in STATUSES:
             raise ValidationError(f"'status' must be one of: {', '.join(STATUSES)}")
-        return jsonify(list_uploads(page, page_size, status))
-    except ValidationError as exc:
+        start, end = _date_range()
+        sort = request.args.get("sort") or "-created_at"
+        if sort.removeprefix("-") not in SORT_FIELDS:
+            raise ValidationError(f"'sort' must be one of {', '.join(SORT_FIELDS)} (optionally prefixed with '-')")
+        return jsonify(list_uploads(page, page_size, status, start=start, end=end, sort=sort))
+    except (ValidationError, SearchError) as exc:
         return _error(400, "Bad Request", str(exc))
     except StorageError as exc:
         return _error(503, "Service Unavailable", str(exc))

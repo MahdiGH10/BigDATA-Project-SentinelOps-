@@ -12,6 +12,8 @@ def _cond(value, cond):
                 ok = value in arg
             elif op == "$gte":
                 ok = value is not None and value >= arg
+            elif op == "$lte":
+                ok = value is not None and value <= arg
             else:
                 raise NotImplementedError(op)
             if not ok:
@@ -34,8 +36,10 @@ class FakeCursor:
     def __init__(self, docs):
         self.docs = list(docs)
 
-    def sort(self, key, direction):
-        self.docs.sort(key=lambda d: d[key], reverse=direction < 0)
+    def sort(self, key, direction=None):
+        order = key if isinstance(key, list) else [(key, direction)]  # pymongo accepts both forms
+        for field, way in reversed(order):  # stable sorts applied from the least significant key
+            self.docs.sort(key=lambda d: d[field], reverse=way < 0)
         return self
 
     def skip(self, n):

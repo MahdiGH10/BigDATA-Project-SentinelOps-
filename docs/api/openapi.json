@@ -494,6 +494,25 @@
                 },
                 "type": "array"
               },
+              "by_service": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
               "logs_per_day": {
                 "items": {
                   "additionalProperties": false,
@@ -560,6 +579,7 @@
             "required": [
               "logs_per_day",
               "by_level",
+              "by_service",
               "by_outcome",
               "top_failing_ips",
               "top_countries"
@@ -853,6 +873,48 @@
                 "indexed",
                 "partial",
                 "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Uploaded on or after (ISO-8601 date or datetime)",
+            "example": "2026-12-01",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Uploaded on or before; a date means the end of that day",
+            "example": "2026-12-02",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "'-' means descending",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "-created_at",
+              "enum": [
+                "created_at",
+                "-created_at",
+                "size_bytes",
+                "-size_bytes",
+                "original_name",
+                "-original_name",
+                "status",
+                "-status",
+                "rows_total",
+                "-rows_total"
               ],
               "type": "string"
             }
@@ -1261,6 +1323,20 @@
               "maximum": 200,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "'false' keeps this call out of the search history (widgets, re-sorting)",
+            "in": "query",
+            "name": "record",
+            "required": false,
+            "schema": {
+              "default": "true",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
             }
           }
         ],
