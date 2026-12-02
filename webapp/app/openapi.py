@@ -1,0 +1,285 @@
+"""OpenAPI 3.0 description of the SentinelOps API (SCRUM-34).
+
+Hand-written, but every enum and limit comes from the code that enforces it, and tests fail if a route or a query parameter
+is missing here. Export the committed copy with:  python -m app.openapi > ../docs/api/openapi.json
+"""
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Mapping
+from typing import Any
+
+from .services.search import (
+    CSV_COLUMNS,
+    LEVELS,
+    MAX_PAGE,
+    OUTCOMES,
+    PAGE_SIZE,
+    Q_MAX_LEN,
+    SORTS,
+)
+from .services.uploads import STATUSES
+from .services.validation import CSV_HEADER, FORMAT_BY_EXT, MAX_WARNINGS, PREVIEW_ROWS
+
+# Values used for the exported file, independent of the environment variables of whoever exports it.
+DOC_DEFAULTS = {
+    "MAX_CONTENT_LENGTH": 50 * 1024 * 1024, "LOGS_DEFAULT_WINDOW_DAYS": 30, "LOGS_MAX_WINDOW_DAYS": 90,
+    "LOGS_EXPORT_MAX_ROWS": 10_000, "STATS_DEFAULT_DAYS": 30, "STATS_MAX_DAYS": 90,
+}
+
+FILE_ID = "4648678766e24dfab088b9c8da9d3e87"
+LOG_ID = "klbyD6IBcATpfrfTnN58"
+WHEN = "2026-11-21T23:45:54Z"
+
+
+# ---- small builders ---------------------------------------------------------------------------------------
+def _ref(name: str) -> dict[str, str]:
+    return {"$ref": f"#/components/schemas/{name}"}
+
+
+def _obj(properties: dict[str, Any], *, required: list[str] | None = None, extra: bool = False) -> dict[str, Any]:
+    return {"type": "object", "properties": properties, "required": list(properties) if required is None else required,
+            "additionalProperties": extra}
+
+
+def _arr(items: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "array", "items": items}
+
+
+def _s(**kw: Any) -> dict[str, Any]:
+    return {"type": "string", **kw}
+
+
+def _i(**kw: Any) -> dict[str, Any]:
+    return {"type": "integer", **kw}
+
+
+def _query(name: str, schema: dict[str, Any], description: str, example: Any = None) -> dict[str, Any]:
+    param = {"name": name, "in": "query", "required": False, "schema": schema, "description": description}
+    if example is not None:
+        param["example"] = example
+    return param
+
+
+def _path(name: str, description: str, example: str) -> dict[str, Any]:
+    return {"name": name, "in": "path", "required": True, "schema": _s(), "description": description, "example": example}
+
+
+def _json(description: str, schema: dict[str, Any], example: Any = None) -> dict[str, Any]:
+    media: dict[str, Any] = {"schema": schema}
+    if example is not None:
+        media["example"] = example
+    return {"description": description, "content": {"application/json": media}}
+
+
+def _error(description: str, name: str, detail: str) -> dict[str, Any]:
+    return _json(description, _ref("Error"), {"error": name, "detail": detail})
+
+
+def _bad(detail: str) -> dict[str, Any]:
+    return _error("Invalid input", "Bad Request", detail)
+
+
+def _unavailable(detail: str) -> dict[str, Any]:
+    return _error("A dependency is unavailable", "Service Unavailable", detail)
+
+
+def _op(tag: str, summary: str, responses: dict[str, Any], **kw: Any) -> dict[str, Any]:
+    return {"tags": [tag], "summary": summary, "responses": responses, **kw}
+
+
+def _upload_body() -> dict[str, Any]:
+    schema = {"type": "object", "required": ["file"], "properties": {
+        "file": _s(format="binary", description=f"Log file: {', '.join(sorted(FORMAT_BY_EXT))}"),
+        "format": _s(enum=sorted(FORMAT_BY_EXT.values()), description="Optional; must match the file extension"),
+    }}
+    return {"required": True, "content": {"multipart/form-data": {"schema": schema}}}
+
+
+# ---- schemas ----------------------------------------------------------------------------------------------
+def _schemas() -> dict[str, Any]:
+    warning = _obj({"line": _i(), "problem": _s()})
+    nullable_time = _s(format="date-time", nullable=True)
+    counted = lambda key: _arr(_obj({key: _s(), "count": _i()}))
+    upload = _obj({
+        "file_id": _s(pattern="^[0-9a-f]{32}$"), "original_name": _s(), "format": _s(enum=sorted(FORMAT_BY_EXT.values())),
+        "size_bytes": _i(), "sha256": _s(), "rows_total": _i(), "rows_invalid": _i(), "status": _s(enum=list(STATUSES)),
+        "error": _s(nullable=True), "created_at": _s(format="date-time"), "queued_at": nullable_time,
+        "rows_indexed": _i(), "rows_rejected": _i(), "progress_at": nullable_time, "indexed_at": nullable_time,
+        "reconciled_at": nullable_time,
+    }, required=["file_id", "original_name", "format", "size_bytes", "rows_total", "status", "created_at"])
+    log_item = _obj({
+        "id": _s(), "@timestamp": _s(format="date-time"),
+        "log": {"type": "object"}, "event": {"type": "object"}, "source": {"type": "object"},
+        "destination": {"type": "object"}, "user": {"type": "object"}, "service": {"type": "object"},
+        "host": {"type": "object"}, "url": {"type": "object"}, "message": _s(), "file": {"type": "object"},
+        "tags": _arr(_s()),
+    }, required=["id", "@timestamp"])
+    check = _obj({"status": _s(enum=["up", "degraded", "down"]), "latency_ms": {"type": "number"},
+                  "detail": _s(nullable=True)})
+    dependencies = ["elasticsearch", "mongodb", "redis", "logstash"]
+    return {
+        "Error": _obj({"error": _s(), "detail": _s()}),
+        "Warning": warning,
+        "FilePreview": _obj({
+            "filename": _s(), "format": _s(), "size_bytes": _i(), "rows_total": _i(), "rows_invalid": _i(),
+            "preview": _arr({"type": "object"}), "warnings": _arr(_ref("Warning")),
+        }),
+        "UploadAccepted": _obj({
+            "id": _s(), "status": _s(enum=["queued", "validated"]), "format": _s(), "filename": _s(), "size_bytes": _i(),
+            "rows_total": _i(), "rows_invalid": _i(), "warnings": _arr(_ref("Warning")),
+        }),
+        "Upload": upload,
+        "UploadPage": _obj({"items": _arr(_ref("Upload")), "total": _i(), "page": _i(), "page_size": _i()}),
+        "LogEvent": log_item,
+        "Window": _obj({"from": _s(format="date-time"), "to": _s(format="date-time"), "defaulted": {"type": "boolean"}}),
+        "SearchResult": _obj({
+            "items": _arr(_ref("LogEvent")), "total": _i(), "page": _i(), "page_size": _i(), "took_ms": _i(),
+            "window": _ref("Window"),
+        }),
+        "HistoryEntry": _obj({
+            "user": _s(nullable=True), "query": _s(nullable=True), "filters": {"type": "object"}, "sort": _s(),
+            "page": _i(), "hits": _i(), "took_ms": _i(), "created_at": _s(format="date-time"),
+        }),
+        "HistoryList": _obj({"items": _arr(_ref("HistoryEntry"))}),
+        "Stats": _obj({
+            "generated_at": _s(format="date-time"), "cached": {"type": "boolean"},
+            "window": _obj({"days": _i(), "from": _s(format="date"), "to": _s(format="date")}),
+            "kpis": _obj({
+                "total_logs": _i(), "logs_today": _i(), "logs_with_errors": _i(), "logs_with_errors_today": _i(),
+                "files_uploaded": _i(nullable=True), "auth_success_rate": {"type": "number", "nullable": True},
+            }),
+            "files": _obj({"by_status": {"type": "object", "nullable": True, "additionalProperties": _i()}}),
+            "series": _obj({
+                "logs_per_day": _arr(_obj({"date": _s(format="date"), "total": _i(), "failures": _i()})),
+                "by_level": counted("key"), "by_outcome": counted("key"), "top_failing_ips": counted("ip"),
+                "top_countries": counted("country"),
+            }),
+            "warnings": _arr(_s()),
+        }),
+        "Health": _obj({
+            "status": _s(enum=["healthy", "degraded", "down"]), "checked_at": _s(format="date-time"),
+            "took_ms": {"type": "number"},
+            "dependencies": _obj({name: _s(enum=["up", "degraded", "down"]) for name in dependencies}),
+            "checks": _obj({name: check for name in dependencies}),
+        }),
+    }
+
+
+# ---- paths ------------------------------------------------------------------------------------------------
+def _search_params(cfg: Mapping[str, Any], *, with_page: bool) -> list[dict[str, Any]]:
+    days, longest = cfg["LOGS_DEFAULT_WINDOW_DAYS"], cfg["LOGS_MAX_WINDOW_DAYS"]
+    sorts = [prefix + name for name in SORTS for prefix in ("", "-")]
+    params = [
+        _query("q", _s(maxLength=Q_MAX_LEN), "Free text over message, user, service, host and URL path (all words)",
+               "invalid password"),
+        _query("level", _s(), f"Comma-separated: {', '.join(LEVELS)} (WARNING = WARN)", "WARN,ERROR"),
+        _query("service", _s(), "Comma-separated service names, at most 10", "ssh"),
+        _query("from", _s(), f"ISO-8601 date or datetime (UTC if no offset). Default: {days} days before 'to'. "
+                             f"The window may not exceed {longest} days", "2026-11-20"),
+        _query("to", _s(), "ISO-8601; a date means the end of that day. Default: now", "2026-11-24"),
+        _query("ip", _s(), "Exact source IP (IPv4 or IPv6)", "203.0.113.7"),
+        _query("user", _s(maxLength=64), "Exact user name", "alice"),
+        _query("outcome", _s(enum=list(OUTCOMES)), "Authentication outcome"),
+        _query("file_id", _s(pattern="^[0-9a-f]{32}$"), "Only events from one uploaded file", FILE_ID),
+        _query("sort", _s(enum=sorts, default="-timestamp"), "'-' means descending"),
+    ]
+    if with_page:
+        params.append(_query("page", _i(minimum=1, maximum=MAX_PAGE, default=1),
+                             f"Page number; the page size is fixed at {PAGE_SIZE}", 1))
+    return params
+
+
+def _paths(cfg: Mapping[str, Any]) -> dict[str, Any]:
+    limit_mb = cfg["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+    too_big = _error(f"File larger than {limit_mb} MB", "Request Entity Too Large",
+                     "The data value transmitted exceeds the capacity limit.")
+    es_down = _unavailable("Elasticsearch is unavailable")
+    mongo_down = _unavailable("MongoDB is unavailable")
+    bad_file = _bad(f"CSV header must be exactly: {','.join(CSV_HEADER)} (got: a,b)")
+    csv_headers = {
+        "Content-Disposition": {"schema": _s(), "description": 'attachment; filename="logs-<UTC time>.csv"'},
+        "X-Total-Hits": {"schema": _i(), "description": "Exact number of matching events"},
+        "X-Export-Truncated": {"schema": _s(), "description": "'true' when more events match than were exported"},
+    }
+    return {
+        "/health": {"get": _op("Health", "Status of every dependency", {
+            "200": _json("healthy, or degraded (Redis or Logstash impaired)", _ref("Health")),
+            "503": _json("down: Elasticsearch or MongoDB is unavailable", _ref("Health")),
+        })},
+        "/api/v1/files/validate": {"post": _op("Files", "Check a file and preview it, without storing anything", {
+            "200": _json(f"First {PREVIEW_ROWS} rows and up to {MAX_WARNINGS} warnings", _ref("FilePreview")),
+            "400": bad_file, "413": too_big,
+        }, requestBody=_upload_body())},
+        "/api/v1/files": {
+            "post": _op("Files", "Upload a file; Logstash ingests it", {
+                "202": _json("Accepted and handed to Logstash", _ref("UploadAccepted")),
+                "400": bad_file, "413": too_big, "503": _unavailable("Could not store the uploaded file"),
+            }, requestBody=_upload_body(),
+                description="Bad rows inside an otherwise valid file are accepted and reported as warnings."),
+            "get": _op("Files", "List uploads, newest first", {
+                "200": _json("One page of uploads", _ref("UploadPage")),
+                "400": _bad(f"'status' must be one of: {', '.join(STATUSES)}"), "503": mongo_down,
+            }, parameters=[
+                _query("page", _i(minimum=1, default=1), "Page number"),
+                _query("page_size", _i(minimum=1, maximum=100, default=20), "Uploads per page"),
+                _query("status", _s(enum=list(STATUSES)), "Only uploads in this state"),
+            ]),
+        },
+        "/api/v1/files/{file_id}": {"get": _op("Files", "One upload and its ingestion progress", {
+            "200": _json("The upload", _ref("Upload")),
+            "404": _error("Unknown or malformed id", "Not Found", "Unknown upload"), "503": mongo_down,
+        }, parameters=[_path("file_id", "32 lowercase hex characters", FILE_ID)],
+            description="The status comes from real Elasticsearch counts, never from the file having been moved.")},
+        "/api/v1/logs": {"get": _op("Logs", "Search events", {
+            "200": _json("Matching events and the time window really applied", _ref("SearchResult")),
+            "400": _bad(f"'level' must be one of {', '.join(LEVELS)} (got 'FOO')"), "503": es_down,
+        }, parameters=_search_params(cfg, with_page=True),
+            description="Page 1 searches are recorded in the search history. Unknown parameters are ignored.")},
+        "/api/v1/logs/export": {"get": _op("Logs", "Export matching events as CSV", {
+            "200": {"description": f"CSV, at most {cfg['LOGS_EXPORT_MAX_ROWS']} rows", "headers": csv_headers,
+                    "content": {"text/csv": {"schema": _s(), "example": ",".join(CSV_COLUMNS) + "\n"}}},
+            "400": _bad("'sort' must be one of timestamp, level, service (optionally prefixed with '-')"), "503": es_down,
+        }, parameters=_search_params(cfg, with_page=False),
+            description="Cells starting with = + - @ are prefixed with a quote so spreadsheets never execute them.")},
+        "/api/v1/logs/{log_id}": {"get": _op("Logs", "One event", {
+            "200": _json("The event", _ref("LogEvent")),
+            "404": _error("Unknown or malformed id", "Not Found", "Unknown log"), "503": es_down,
+        }, parameters=[_path("log_id", "Elasticsearch document id", LOG_ID)])},
+        "/api/v1/search-history": {"get": _op("Search history", "Recent searches, newest first", {
+            "200": _json("Saved searches", _ref("HistoryList")),
+            "400": _bad("'limit' must be between 1 and 100"), "503": mongo_down,
+        }, parameters=[_query("limit", _i(minimum=1, maximum=100, default=20), "How many entries")])},
+        "/api/v1/stats": {"get": _op("Stats", "Overview KPIs and chart series", {
+            "200": _json("KPIs are all-time or today (UTC); series cover the window", _ref("Stats")),
+            "400": _bad(f"'days' must be between 1 and {cfg['STATS_MAX_DAYS']}"), "503": es_down,
+        }, parameters=[_query("days", _i(minimum=1, maximum=cfg["STATS_MAX_DAYS"], default=cfg["STATS_DEFAULT_DAYS"]),
+                              "Days covered by the chart series")],
+            description="Cached for 30 seconds. If only MongoDB is down the file counts are null, with a warning.")},
+    }
+
+
+def build_spec(cfg: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "openapi": "3.0.3",
+        "info": {
+            "title": "SentinelOps API",
+            "version": "1.0.0",
+            "description": (
+                "Authentication-log monitoring (Scenario C).\n\n"
+                "**Authentication:** none yet. Every endpoint is open; login and roles arrive with SCRUM-32, so no endpoint "
+                "returns 401 or 403 today.\n\n"
+                "**Rate limiting:** none yet (SCRUM-33), so no endpoint returns 429 today.\n\n"
+                "**Errors** are JSON `{error, detail}`. **Pagination:** `page` (and `page_size` for uploads); "
+                "`/api/v1/logs` has a fixed page size of 50 and stops at 10,000 results."
+            ),
+        },
+        "tags": [{"name": n} for n in ("Files", "Logs", "Stats", "Search history", "Health")],
+        "paths": _paths(cfg),
+        "components": {"schemas": _schemas()},
+    }
+
+
+if __name__ == "__main__":
+    sys.stdout.write(json.dumps(build_spec(DOC_DEFAULTS), indent=2, sort_keys=True) + "\n")
