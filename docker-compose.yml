@@ -56,6 +56,7 @@ services:
     environment:
       - LS_JAVA_OPTS=-Xms${LS_HEAP} -Xmx${LS_HEAP}
       - XPACK_MONITORING_ENABLED=false
+      - DEAD_LETTER_QUEUE_ENABLE=true   # documents Elasticsearch rejects are kept, never silently lost
       - ES_HOST=http://elasticsearch:9200
     volumes:
       - ./elk/logstash/config/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
@@ -154,6 +155,13 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    networks: [backend]
+
+  sim:                           # SCRUM-20: traffic simulator, only run on demand (make sim / make sim-stream)
+    profiles: [sim]
+    build: ./scripts
+    volumes:
+      - ./data/sim:/srv/data/sim
     networks: [backend]
 
   # Added in Sprint 3/4 stories:
