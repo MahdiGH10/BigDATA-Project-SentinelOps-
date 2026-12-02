@@ -24,8 +24,6 @@
     if (!Object.hasOwn(FORMATS, ext)) return "Formats acceptés : .csv, .jsonl ou .txt.";
     if (file.size === 0) return "Le fichier est vide.";
     if (file.size > maxBytes - 4096) return `Fichier trop volumineux : ${SO.bytes(file.size)} (maximum ${SO.bytes(maxBytes)}).`;
-    const declared = $("format").value;
-    if (declared && declared !== ext) return `Le type choisi (${FORMATS[declared]}) ne correspond pas à l’extension .${ext}.`;
     return null;
   }
 
@@ -44,7 +42,6 @@
 
   function formData() {
     const body = new FormData();
-    if ($("format").value) body.append("format", $("format").value);
     body.append("file", selected);
     return body;
   }
@@ -106,7 +103,7 @@
       if (request.status !== 202 || !body) return failed(body?.detail || `erreur HTTP ${request.status}`);
       $("progress").value = 100;
       $("progress-label").textContent = "Fichier reçu.";
-      SO.notify("warning", `${body.filename} reçu : ingestion en cours, le succès sera confirmé par Elasticsearch.`);
+      SO.notify("success", `Format importé : ${FORMATS[body.format] || body.format.toUpperCase()}`);
       table?.ajax.reload(null, false);
       track(body);
     });
@@ -210,7 +207,6 @@
 
   // ---- wiring ---------------------------------------------------------------------------------------------
   $("file").addEventListener("change", (event) => choose(event.target.files[0]));
-  $("format").addEventListener("change", () => choose(selected));
   const zone = $("dropzone");
   for (const name of ["dragenter", "dragover"]) zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.add("bg-teal-50"); });
   for (const name of ["dragleave", "drop"]) zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.remove("bg-teal-50"); });

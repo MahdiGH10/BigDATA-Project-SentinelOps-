@@ -95,9 +95,10 @@ def test_upload_page_has_dropzone_checks_progress_and_history(client):
     client.application.config["MAX_CONTENT_LENGTH"] = 7 * 1024 * 1024
     html = client.get("/upload", headers=BROWSER).get_data(as_text=True)
     assert 'data-max-bytes="7340032"' in html and "maximum 7 Mo" in html  # the browser checks the server's limit
-    for element_id in ("dropzone", "file", "format", "preview-button", "upload-button", "progress", "tracking",
+    for element_id in ("dropzone", "file", "preview-button", "upload-button", "progress", "tracking",
                        "filter-status", "filter-from", "filter-to", "history"):
         assert f'id="{element_id}"' in html, element_id
+    assert 'id="format"' not in html
     assert 'accept=".csv,.jsonl,.txt"' in html and "datatables.net/2.1.8" in html and "jquery-3.7.1" in html
     assert '<th scope="col">Format</th>' in html
     assert 'value="processing">Ingestion en cours' in html and 'value="indexed">Indexé' in html
