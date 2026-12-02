@@ -65,7 +65,9 @@ services:
     depends_on:
       es-init: { condition: service_completed_successfully }
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:9600/_node/pipelines || exit 1"]
+      # TCP check on the stream input, not the monitoring API: in 8.15.3 the API is nondeterministic at startup
+      # (accepts connections, never answers) although ingestion works. See docs/briefs/SCRUM-26.md.
+      test: ["CMD-SHELL", "timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/5044'"]
       interval: 15s
       timeout: 10s
       retries: 30
