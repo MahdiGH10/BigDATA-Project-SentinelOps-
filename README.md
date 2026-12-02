@@ -38,6 +38,16 @@ make seed && make ingest-sample && make count
 Searches default to the last 30 days (90 at most): run `make seed` and upload fresh samples shortly before a demo.
 The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the browser needs internet access. No login yet.
 
+## Simulator (Scenario C)
+Fictional traffic of all five log types, with attacks on demand. Nothing is sent to any real machine.
+```bash
+make sim SCENARIO=baseline,brute_force,sqli ARGS="--count 2000 --seed 42"   # files + manifest.json in data/sim/
+make sim-stream SCENARIO=baseline,port_scan ARGS="--rate 5 --duration 60"   # live into Logstash
+```
+Scenarios: `baseline brute_force sqli port_scan forbidden_country sensitive_access admin_abuse volume_spike silence`.
+Upload the files on the Importer page. `manifest.json` says what was planted and which alerts should fire
+(the data itself carries no attack marker). `silence` removes events from files, or from the stream while it runs.
+
 ## API
 Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · OpenAPI file: [`docs/api/openapi.json`](docs/api/openapi.json)
 
