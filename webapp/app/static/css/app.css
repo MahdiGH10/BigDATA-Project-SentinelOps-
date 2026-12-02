@@ -81,6 +81,10 @@ body.kibana-shell {
 .kibana-heading p { font-size: .875rem; margin-top: .5rem; }
 .kibana-toolbar, .kibana-refresh { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .kibana-toolbar { justify-content: space-between; margin-bottom: 1rem; }
+.kibana-views { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1rem; padding-bottom: .25rem; border-bottom: 1px solid var(--kibana-border); }
+.kibana-views a { padding: .5rem .75rem; border-radius: .375rem; font-size: .875rem; }
+.kibana-views a:hover, .kibana-views a[aria-current="page"] { background: #1b303b; color: var(--kibana-accent); }
+.kibana-views a[aria-current="page"] { font-weight: 600; }
 .kibana-periods { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border: 1px solid var(--kibana-border); border-radius: .5rem; background: #111820; }
 .kibana-periods a { border-radius: .375rem; padding: .375rem .625rem; font-size: .875rem; }
 .kibana-periods a:hover, .kibana-periods a[aria-current="true"] { background: #1b303b; color: var(--kibana-accent); }

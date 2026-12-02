@@ -145,16 +145,25 @@ def test_kibana_page_embeds_only_the_saved_dashboard(client, origin, port, expec
     assert parse_qs(options) == {
         "embed": ["true"],
         "hide-filter-bar": ["true"],
+        "_a": ["(viewMode:view)"],
         "_g": ["(refreshInterval:(pause:!f,value:60000),time:(from:now-15m,to:now))"],
     }
-    assert 'href="/kibana?period=15m" aria-current="true"' in html
+    assert 'href="/kibana?dashboard=authentication&amp;period=15m" aria-current="true"' in html
     assert "Actualiser" in html and "Ouvrir dans Kibana" not in html
 
 
 def test_unknown_kibana_period_uses_the_default(client):
     html = client.get("/kibana?period=unknown").get_data(as_text=True)
-    assert 'href="/kibana?period=30d" aria-current="true"' in html
+    assert 'href="/kibana?dashboard=authentication&amp;period=30d" aria-current="true"' in html
     assert "now-30d" in html
+
+
+def test_kibana_switches_dashboards_and_keeps_the_period(client):
+    html = client.get("/kibana?dashboard=intrusions&period=24h").get_data(as_text=True)
+    assert '/view/sentinelops-security-intrusions?' in html and 'now-24h' in html
+    assert 'href="/kibana?dashboard=intrusions&amp;period=24h" aria-current="page"' in html
+    assert 'href="/kibana?dashboard=audit&amp;period=24h"' in html
+    assert 'name="dashboard" value="intrusions"' in html
 
 
 @pytest.mark.parametrize(("error", "message"), [

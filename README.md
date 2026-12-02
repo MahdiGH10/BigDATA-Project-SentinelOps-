@@ -39,13 +39,23 @@ make seed && make ingest-sample && make count
 Searches default to the last 30 days (90 at most): run `make seed` and upload fresh samples shortly before a demo.
 The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the browser needs internet access. No login yet.
 
-## Kibana security dashboard
+## Kibana security dashboards
 
 1. Start the stack and ingest the demo logs using the Quick start commands above.
-2. Open Kibana at `http://localhost:5601` in the **Default** space. Go to **Stack Management → Saved Objects → Import** and select [`security-authentication.ndjson`](kibana/exports/security-authentication.ndjson). For updates, select **Automatically overwrite conflicts** to keep the dashboard link stable.
-3. In SentinelOps, open **Kibana / ELK**. Pick a period above the timeline, IP ranking and GeoIP map. The default is **30 jours**. The dashboard refreshes every minute, and **Actualiser** refreshes it on demand.
+2. Open Kibana at `http://localhost:5601` in the **Default** space. Go to **Stack Management → Saved Objects → Import** and select [`security-dashboards.ndjson`](kibana/exports/security-dashboards.ndjson). For updates, select **Automatically overwrite conflicts** to keep the dashboard links stable.
+3. In SentinelOps, open **Kibana / ELK** and select a dashboard. The default period is **30 jours**. The dashboard refreshes every minute, and **Actualiser** refreshes it on demand.
 
-The bundle contains the dashboard, two Lens charts, a map and the `security-logs-*` data view. The map groups failed logins that have coordinates from Logstash and uses Elastic Maps Service for its basemap. Use a browser with WebGL for the map.
+The bundle contains five dashboards and their panels using the shared `security-logs-*` data view.
+
+| Dashboard | What to look for |
+|---|---|
+| Authentification | Successful and failed authentication over time, recurring source IPs, and failures with real GeoIP coordinates |
+| Intrusions | Detection volume, types such as SQL injection attempts, and source IPs with login failures to investigate |
+| Accès sensibles | File and database access, frequently accessed paths, and accounts that accessed confidential paths in the demo |
+| Pare-feu et IDS | Allowed and denied connections, IDS alerts, and destination ports associated with those refusals or alerts |
+| Audit | Configuration and account changes, types of administrative action, and which accounts performed them |
+
+The GeoIP map uses Elastic Maps Service for its basemap and requires WebGL.
 
 [Desktop screenshot](docs/screenshots/kibana.jpg) · [Mobile screenshot](docs/screenshots/kibana-mobile.jpg)
 
@@ -84,7 +94,7 @@ After changing the API: `cd webapp && python -m app.openapi > ../docs/api/openap
 | `docker-compose.yml` | ES, Kibana, Logstash, MongoDB, Redis, webapp (+ worker, mailpit, generator later) |
 | `elk/elasticsearch/security-logs-template.json` | strict ECS-style mapping |
 | `elk/logstash/pipeline/` | `01-csv` `02-json` `03-txt` `04-stream` + shared `90-normalize` `99-output` |
-| `kibana/exports/` | Importable Kibana security dashboard and its dependencies |
+| `kibana/exports/` | Importable Kibana security dashboards and their dependencies |
 | `webapp/` | Flask app + tests |
 | `scripts/gen_logs.py` | synthetic auth logs with brute-force / foreign-login / SQLi scenarios |
 | `compose/`, `env/` | dev / staging / prod overrides and env examples (`make up ENV=staging`) |

@@ -9,19 +9,21 @@ This covers the Kibana requirements in Module 2 and the web integration on pages
 
 ## Visualizations
 
-Use the `security-logs-*` data view with `@timestamp` as its time field. Count only events with `event.category: authentication` and `event.outcome: failure` in all three panels.
+Use the `security-logs-*` data view with `@timestamp` as its time field. The authentication timeline compares successes and failures. The ranking and map count authentication failures.
 
 | Panel | What it shows |
 | --- | --- |
-| **Échecs de connexion dans le temps** | A Lens column chart counting failed logins in time buckets based on `@timestamp`. Peaks show when failures increased. |
+| **Authentifications réussies et échouées** | A Lens column chart comparing successful and failed authentication events in time buckets based on `@timestamp`. |
 | **Carte des échecs de connexion géolocalisés** | A Kibana map based on `source.geo.location`. Plot or group only events with coordinates supplied by GeoIP. Failed logins are a signal to investigate. GeoIP gives an approximate source location. Events without coordinates still count in the timeline. |
 | **Top 10 des IP par échecs de connexion** | A horizontal bar chart counting failures by `source.ip`, highest first, up to ten IPs. Events without a source IP are excluded from this ranking. |
 
 Save the two charts in Lens and the map in Kibana Maps. Place the timeline and IP ranking side by side above the full-width map on **Sécurité et authentification**. Use a shared time picker with a default of the last 30 days and enable refresh every minute. Users can change the period and pause refresh.
 
+Add one dashboard per remaining Scenario C log family. Intrusion panels cover detections by time and type, plus failed-login IPs to investigate. Sensitive-access panels cover file and database activity, resource paths and accounts that accessed the confidential demo paths. Firewall and IDS panels cover activity, decisions and targeted destination ports. Audit panels cover administrative activity, change types and accounts.
+
 ## Export and restore
 
-Export the dashboard and its related saved objects from Kibana 8.15.3 into `kibana/exports/security-authentication.ndjson`. The file includes the three visualizations and the data view so the dashboard opens after importing this one file. Keep the dashboard ID stable for the app link. The export contains dashboard definitions and references.
+Export the five dashboards and their related saved objects from Kibana 8.15.3 into `kibana/exports/security-dashboards.ndjson`. The file includes fifteen panels and the shared data view. Keep the dashboard IDs stable for the app links. The export contains dashboard definitions and references.
 
 In the README, explain how to import the bundle into the default Kibana space from **Stack Management → Saved Objects → Import**, open the dashboard, and re-import with overwrite to update the same objects. Include the import step in the demo setup.
 
@@ -29,7 +31,7 @@ In the README, explain how to import the bundle into the default Kibana space fr
 
 ## Kibana page in SentinelOps
 
-Add `GET /kibana` to the existing pages blueprint and **Kibana / ELK** to the main navigation. Use the shared French layout with Figma’s dark palette and accent colors. Embed the three live panels in a responsive, titled iframe. Put period selection and refresh in the SentinelOps toolbar.
+Add `GET /kibana` to the existing pages blueprint and **Kibana / ELK** to the main navigation. Use the shared French layout with Figma’s dark palette and accent colors. Embed the selected dashboard in a responsive, titled iframe that opens in viewing mode. Keep the dashboard selector in SentinelOps. Put period selection and refresh in the SentinelOps toolbar.
 
 Build the embed URL for the browser-facing hostname using the published `KIBANA_PORT` from Compose. Dev defaults to 5601 and staging uses 5701. Show a clear status while loading and when the dashboard is missing or unreachable.
 
@@ -39,7 +41,7 @@ Build the embed URL for the browser-facing hostname using the published `KIBANA_
 
 | Files | Change |
 | --- | --- |
-| `kibana/exports/security-authentication.ndjson` | Saved dashboard, visualizations and data view. |
+| `kibana/exports/security-dashboards.ndjson` | Saved dashboards, visualizations and data view. |
 | `docker-compose.yml`, `webapp/app/config.py` | Give the web app the published Kibana port and launch Kibana with the design’s dark theme. |
 | `webapp/app/routes/pages.py`, `webapp/app/templates/kibana.html` | Add the page and main navigation entry. |
 | `webapp/app/templates/base.html`, `webapp/app/static/css/app.css`, `webapp/app/static/js/common.js` | Extend the shared shell for the Kibana theme and remove the superseded external sidebar link. |
@@ -51,8 +53,8 @@ Build the embed URL for the browser-facing hostname using the published `KIBANA_
 
 ## Done when
 
-- [ ] The three panels display real indexed data on one Kibana 8.15.3 dashboard. A time range with known data changes all three panels, and the refresh control defaults to one minute.
-- [ ] For a fixed time range, compare the timeline total and top IP counts with Elasticsearch. Verify mapped events have GeoIP coordinates and that failed events from other categories are excluded.
-- [ ] Import the single NDJSON bundle into a clean Kibana 8.15.3 instance and open the dashboard with all three panels. Re-import with overwrite and verify the dashboard ID and saved-object counts stay the same. Commit the verified bundle on the feature branch.
+- [ ] Each of the five Kibana 8.15.3 dashboards displays three panels with indexed data. The selected time period applies to each panel and the dashboard refreshes every minute.
+- [ ] For a fixed time range, compare the authentication failure count and top IP counts with Elasticsearch. Verify mapped events have GeoIP coordinates and that failed events from other categories are excluded.
+- [ ] Import the single NDJSON bundle into a clean Kibana 8.15.3 instance and open the five dashboards with their panels. Re-import with overwrite and verify the dashboard IDs and saved-object counts stay the same. Commit the verified bundle on the feature branch.
 - [ ] Open the Kibana page from the main menu in the browser. Verify the embedded panels, the SentinelOps period and refresh controls, and the loading and failure states. Check the layout at desktop and narrow widths. Confirm the staging port through the app configuration and tests.
 - [ ] The handoff’s container test and Ruff command and `make config-all` pass. The implementation PR includes the checks and screenshots of the dashboard and app page.

@@ -24,3 +24,4 @@ One entry per story: what was built, why, what I must be able to explain.
 - The three panels read the same Elasticsearch log data. The timeline shows spikes, the ranking identifies recurring source IPs, and the map shows the approximate locations that Logstash GeoIP resolved.
 - Verification with the demo data found 3,708 failed logins in the timeline, of which 2,556 had GeoIP coordinates. The ten IP counts matched Elasticsearch.
 - Explain how the time picker changes the same period across all panels and how a single NDJSON file restores the dashboard, its panels and the data view.
+- The dashboard selector now also covers intrusion attempts, sensitive-resource access, firewall and IDS, and compliance audit. The embedded views always open in Kibana viewing mode.
