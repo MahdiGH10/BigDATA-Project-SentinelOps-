@@ -29,6 +29,15 @@ tested Postman collection. The unit tests for the validators and the query build
 8. **Debts from earlier PRs are paid here** (they were deferred only because they would have conflicted): the `docs/JOURNAL.md` entries for SCRUM-19, 21, 23, 24, 25 and 26; the reconciler in
    `compose/staging.yml` and `compose/prod.yml`; the duplicated test fakes (`search_fakes.py`, local fakes in `test_files_api.py`) merged into the shared `tests/fakes.py`.
 
+9. **Readiness no longer depends on the Logstash monitoring API** (amended 2026-12-02, after everything was merged). Logstash 8.15.3's API on port 9600 is nondeterministic at startup: with the same
+   configuration it either answers or accepts connections and never replies, for the whole life of the process, while ingestion keeps working (identical probe runs: 2 of 3 healthy; the main container was broken on
+   5 of its last 6 starts; only the three `file`-input pipelines trigger it; not `discover_interval`, not the data volume, not system limits). Therefore:
+   - the Docker healthcheck of Logstash is a **TCP check of the stream input** (`localhost:5044`), so `docker compose up --wait` (CI) and `docker compose ps` no longer depend on the API;
+   - `/health` tries the API first and, if it fails, falls back to the same port: reachable => Logstash `degraded` ("monitoring API unresponsive; stream input accepting connections"), unreachable => `down`;
+     it never reports a false `up` (pipelines cannot be verified) nor a false `down` (ingestion works);
+   - the **functional** proof that file ingestion works is the integration test's warm-up upload below; if a tiny file is not indexed within 120 s the job fails with a clear message.
+   Whether to also upgrade Logstash is decided separately, from a measurement (baseline versus candidate versions), not assumed.
+
 ## Integration test
 `webapp/tests/integration/` (`conftest.py`, `test_upload_to_es.py`). Base URL from `INTEGRATION_BASE_URL` (default `http://localhost:8000`); standard library HTTP client only.
 - **Session fixture (not timed):** wait until `/health` reports `healthy` (all four dependencies up, up to 120 s), then upload and fully index one tiny warm-up file so JVM, GeoIP and pipeline start-up
@@ -50,7 +59,7 @@ Triggers: `pull_request` (any base) and `push` to `main`, `develop`, `staging`. 
 - **test:** `pip install -r webapp/requirements-dev.txt`, `pytest --cov=app --cov-report=term-missing --cov-report=html --cov-fail-under=85` in `webapp/`; HTML report uploaded as an artifact.
 - **compose:** `make config-all` (dev, staging, prod).
 - **integration** (`timeout-minutes: 25`): `cp .env.example .env`, `docker compose up -d --build --wait elasticsearch logstash mongodb redis webapp reconciler` (no Kibana: saves memory and a minute),
-  then `pytest -m integration` with `INTEGRATION_BASE_URL=http://localhost:8000`, then `npx newman run docs/api/sentinelops.postman_collection.json ...`; on failure `docker compose logs` is uploaded as an artifact;
+  (`--wait` relies on the Logstash TCP healthcheck, decision 9), then `pytest -m integration` with `INTEGRATION_BASE_URL=http://localhost:8000`, then `npx newman run docs/api/sentinelops.postman_collection.json ...`; on failure `docker compose logs` is uploaded as an artifact;
   `docker compose down -v` always runs.
 - README badge for the CI status.
 Dev dependencies live in **`webapp/requirements-dev.txt`** (`-r requirements.txt`, `pytest-cov`, `ruff==0.17.6`); the production image still installs only `requirements.txt`.
@@ -84,6 +93,7 @@ Do **not** touch: application code under `webapp/app/`, the index template, `doc
 - [ ] PR opened against `develop` with the template filled; Jira SCRUM-26 commented with the PR link
 
 ## Risks
+- **Logstash monitoring API is unreliable** (decision 9): handled by the TCP healthcheck, the `/health` fallback and the warm-up upload; the integration test must never read the Logstash API.
 - **Flakiness of the 10 s limit on a cold CI runner.** Mitigation: warm-up file, `discover_interval => 1`, timing starts at the 202. If CI still shows slow runs, I report the measured distribution before changing
   anything; the limit itself is the acceptance criterion and is not silently loosened (`INTEGRATION_INGEST_TIMEOUT_S` exists for diagnosis only).
 - **CI duration:** about 6-9 min for the integration job (image pulls dominate); acceptable for a pull-request check.
