@@ -22,6 +22,22 @@ make up                     # http://localhost:8000  ·  http://localhost:5601
 make seed && make ingest-sample && make count
 ```
 
+## Interface web (http://localhost:8000)
+| Page | Ce qu'on y fait |
+|---|---|
+| **Vue SOC** `/` | 4 indicateurs, succès/échecs par jour, répartition par niveau, 10 derniers événements |
+| **Importer** `/upload` | glisser-déposer CSV / JSONL / TXT, aperçu de 10 lignes, progression, statut réel, historique des fichiers |
+| **Explorer** `/search` | recherche libre, niveau, service, dates ; 50 par page, détail d'un événement, export CSV |
+| **Historique** `/history` | les recherches enregistrées, à relancer |
+
+![Vue SOC](docs/screenshots/vue-soc.jpg)
+![Importer](docs/screenshots/importer.jpg)
+![Explorer](docs/screenshots/explorer.jpg)
+<img src="docs/screenshots/explorer-mobile.jpg" alt="Explorer sur téléphone" width="280">
+
+Searches default to the last 30 days (90 at most): run `make seed` and upload fresh samples shortly before a demo.
+The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the browser needs internet access. No login yet.
+
 ## API
 Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · OpenAPI file: [`docs/api/openapi.json`](docs/api/openapi.json)
 
