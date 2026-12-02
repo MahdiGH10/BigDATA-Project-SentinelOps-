@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r webapp/requirements.txt
+      - run: pip install -r webapp/requirements.txt -r scripts/requirements.txt
       - run: cd webapp && pytest -q
 
   compose:
