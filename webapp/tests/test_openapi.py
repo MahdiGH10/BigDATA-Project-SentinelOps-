@@ -12,7 +12,7 @@ from app.services.search import parse_params
 from app.services.uploads import STATUSES
 
 REPO = Path(__file__).resolve().parents[2]
-UNDOCUMENTED_ON_PURPOSE = {"/", "/apidocs", "/api/docs", "/api/openapi.json"}  # pages and the docs themselves
+UNDOCUMENTED_ON_PURPOSE = {"/", "/upload", "/apidocs", "/api/docs", "/api/openapi.json"}  # pages and the docs themselves
 SPEC = build_spec(DOC_DEFAULTS)
 
 

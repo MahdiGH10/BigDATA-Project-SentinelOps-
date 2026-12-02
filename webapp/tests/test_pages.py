@@ -75,3 +75,29 @@ def test_templates_never_disable_escaping():
     for template in (APP_DIR / "templates").rglob("*.html"):
         text = template.read_text()
         assert "|safe" not in text.replace(" ", "") and "autoescape false" not in text, template.name
+
+
+def test_overview_has_the_four_cards_charts_and_quick_links(client):
+    html = client.get("/", headers=BROWSER).get_data(as_text=True)
+    for element_id in ("kpi-total", "kpi-today", "kpi-errors", "kpi-files", "trend", "levels", "latest", "pause"):
+        assert f'id="{element_id}"' in html, element_id
+    assert 'href="/upload"' in html and 'aria-disabled="true"' in html  # incidents not available yet
+    assert "chart.js@4.4.4" in html
+
+
+def test_upload_page_has_dropzone_checks_progress_and_history(client):
+    client.application.config["MAX_CONTENT_LENGTH"] = 7 * 1024 * 1024
+    html = client.get("/upload", headers=BROWSER).get_data(as_text=True)
+    assert 'data-max-bytes="7340032"' in html and "maximum 7 Mo" in html  # the browser checks the server's limit
+    for element_id in ("dropzone", "file", "format", "preview-button", "upload-button", "progress", "tracking",
+                       "filter-status", "filter-from", "filter-to", "history"):
+        assert f'id="{element_id}"' in html, element_id
+    assert 'accept=".csv,.jsonl,.txt"' in html and "datatables.net/2.1.8" in html and "jquery-3.7.1" in html
+
+
+def test_third_party_scripts_are_version_pinned():
+    for template in (APP_DIR / "templates").rglob("*.html"):
+        if template.name == "api_docs.html":
+            continue  # pinned through a template variable, checked in test_openapi
+        for url in re.findall(r'(?:src|href)="(https://[^"]+)"', template.read_text()):
+            assert re.search(r"\d+\.\d+\.\d+", url), f"{template.name}: {url}"

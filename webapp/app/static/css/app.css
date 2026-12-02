@@ -35,6 +35,7 @@
 .data-table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
 .data-table th { text-align: left; background: #e9eff0; font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; padding: .5rem .6rem; white-space: nowrap; }
 .data-table td { padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+#history td:first-child, #history th:first-child { min-width: 11rem; }  /* file names stay readable on phones */
 
 .state { text-align: center; color: #64748b; padding: 1.5rem; font-size: .875rem; }
 .spinner { display: inline-block; width: 1rem; height: 1rem; border: 2px solid #cbd5d9; border-top-color: var(--teal); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; margin-right: .4rem; }
