@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="{% block color_scheme %}light{% endblock %}">
   <link rel="icon" href="data:,">  <!-- no favicon: avoids a 404 on every page -->
   <title>{% block title %}Accueil{% endblock %} · SentinelOps</title>
   <script src="https://cdn.tailwindcss.com/3.4.10"></script>

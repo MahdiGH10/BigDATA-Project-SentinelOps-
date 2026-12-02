@@ -29,6 +29,7 @@ make seed && make ingest-sample && make count
 | **Importer** `/upload` | glisser-déposer CSV / JSONL / TXT, aperçu de 10 lignes, progression, statut réel, historique des fichiers |
 | **Explorer** `/search` | recherche libre, niveau, service, dates ; 50 par page, détail d'un événement, export CSV |
 | **Historique** `/history` | les recherches enregistrées, à relancer |
+| **Kibana / ELK** `/kibana` | tableau de bord des échecs de connexion, avec période et actualisation réglables |
 
 ![Vue SOC](docs/screenshots/vue-soc.jpg)
 ![Importer](docs/screenshots/importer.jpg)
@@ -37,6 +38,16 @@ make seed && make ingest-sample && make count
 
 Searches default to the last 30 days (90 at most): run `make seed` and upload fresh samples shortly before a demo.
 The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the browser needs internet access. No login yet.
+
+## Kibana security dashboard
+
+1. Start the stack and ingest the demo logs using the Quick start commands above.
+2. Open Kibana at `http://localhost:5601` in the **Default** space. Go to **Stack Management → Saved Objects → Import** and select [`security-authentication.ndjson`](kibana/exports/security-authentication.ndjson). For updates, select **Automatically overwrite conflicts** to keep the dashboard link stable.
+3. In SentinelOps, open **Kibana / ELK**. The timeline, top ten source IPs and GeoIP map share the selected time range. The default is **Last 30 days** with a **1-minute** refresh. Use **Ouvrir dans Kibana** for the full-screen dashboard.
+
+The bundle contains the dashboard, two Lens charts, a map and the `security-logs-*` data view. The map groups failed logins that have coordinates from Logstash and uses Elastic Maps Service for its basemap. Use a browser with WebGL for the map.
+
+[Desktop screenshot](docs/screenshots/kibana.jpg) · [Mobile screenshot](docs/screenshots/kibana-mobile.jpg)
 
 ## Simulator (Scenario C)
 Fictional traffic of all five log types, with attacks on demand. Nothing is sent to any real machine.
@@ -73,6 +84,7 @@ After changing the API: `cd webapp && python -m app.openapi > ../docs/api/openap
 | `docker-compose.yml` | ES, Kibana, Logstash, MongoDB, Redis, webapp (+ worker, mailpit, generator later) |
 | `elk/elasticsearch/security-logs-template.json` | strict ECS-style mapping |
 | `elk/logstash/pipeline/` | `01-csv` `02-json` `03-txt` `04-stream` + shared `90-normalize` `99-output` |
+| `kibana/exports/` | Importable Kibana security dashboard and its dependencies |
 | `webapp/` | Flask app + tests |
 | `scripts/gen_logs.py` | synthetic auth logs with brute-force / foreign-login / SQLi scenarios |
 | `compose/`, `env/` | dev / staging / prod overrides and env examples (`make up ENV=staging`) |

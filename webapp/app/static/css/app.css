@@ -74,5 +74,5 @@ body.kibana-shell {
 }
 @media (max-width: 640px) {
   .kibana-shell > .flex > #sidebar { position: absolute; z-index: 10; min-height: 10rem; }
-  .kibana-frame { height: 86rem; }
+  .kibana-frame { height: 80rem; }
 }
