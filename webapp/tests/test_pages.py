@@ -1,10 +1,15 @@
 """Layout, menu, 404 and the front-end safety rule (SCRUM-27)."""
 import re
+from contextlib import nullcontext
+from html import unescape
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from app import create_app
+from app.routes import pages
 from app.routes.pages import NAV
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
@@ -12,7 +17,8 @@ BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setattr(pages, "urlopen", lambda url, *, timeout: nullcontext())
     app = create_app()
     app.config["TESTING"] = True
     return app.test_client()
@@ -126,13 +132,42 @@ def test_history_page_and_menu(client):
     ("http://127.0.0.1:8100", 5701, "http://127.0.0.1:5701"),
     ("http://[::1]:8000", 5601, "http://[::1]:5601"),
 ])
-def test_kibana_page_links_to_the_saved_dashboard(client, origin, port, expected):
+def test_kibana_page_embeds_only_the_saved_dashboard(client, origin, port, expected):
     client.application.config["KIBANA_PORT"] = port
-    response = client.get("/kibana", base_url=origin, headers=BROWSER)
+    response = client.get("/kibana?period=15m", base_url=origin, headers=BROWSER)
     html = response.get_data(as_text=True)
-    url = f"{expected}/app/dashboards#/view/sentinelops-security-authentication"
+    source = unescape(re.search(r'data-src="([^"]+)"', html)[1])
+    url, options = source.split("?", 1)
 
     assert response.status_code == 200
     assert 'href="/kibana"' in html and "Kibana / ELK" in html
-    assert f'href="{url}"' in html and "Ouvrir dans Kibana" in html
-    assert f'src="{url}?embed=true&amp;show-time-filter=true"' in html
+    assert url == f"{expected}/app/dashboards#/view/sentinelops-security-authentication"
+    assert parse_qs(options) == {
+        "embed": ["true"],
+        "hide-filter-bar": ["true"],
+        "_g": ["(refreshInterval:(pause:!f,value:60000),time:(from:now-15m,to:now))"],
+    }
+    assert 'href="/kibana?period=15m" aria-current="true"' in html
+    assert "Actualiser" in html and "Ouvrir dans Kibana" not in html
+
+
+def test_unknown_kibana_period_uses_the_default(client):
+    html = client.get("/kibana?period=unknown").get_data(as_text=True)
+    assert 'href="/kibana?period=30d" aria-current="true"' in html
+    assert "now-30d" in html
+
+
+@pytest.mark.parametrize(("error", "message"), [
+    (HTTPError("", 404, "Not Found", {}, None), "doit être importé"),
+    (URLError("Connection refused"), "est indisponible"),
+])
+def test_kibana_page_explains_why_a_dashboard_cannot_load(client, monkeypatch, error, message):
+    def fail(url, *, timeout):
+        assert urlsplit(url).path == "/api/saved_objects/dashboard/sentinelops-security-authentication"
+        raise error
+
+    monkeypatch.setattr(pages, "urlopen", fail)
+    response = client.get("/kibana")
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert message in html and '<iframe' not in html

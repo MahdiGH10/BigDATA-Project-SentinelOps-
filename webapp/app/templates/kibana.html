@@ -9,14 +9,34 @@
 <section class="kibana-workspace" aria-labelledby="kibana-heading">
   <div class="kibana-heading">
     <div>
-      <h1 id="kibana-heading">Espace Kibana</h1>
-      <p>Analyse des échecs de connexion à partir des journaux Elasticsearch.</p>
+      <h1 id="kibana-heading">Sécurité et authentification</h1>
+      <p>Échecs de connexion, adresses IP sources et géolocalisation.</p>
     </div>
-    <a class="btn kibana-open" href="{{ dashboard_url }}" target="_blank" rel="noopener">
-      Ouvrir dans Kibana <span aria-hidden="true">↗</span>
-    </a>
   </div>
-  <p class="kibana-note">La carte affiche les échecs pour lesquels Logstash a trouvé une position GeoIP.</p>
-  <iframe class="kibana-frame" src="{{ embed_url }}" title="Tableau de bord Kibana, sécurité et authentification"></iframe>
+  <div class="kibana-toolbar">
+    <nav class="kibana-periods" aria-label="Période du tableau de bord">
+      {% for value, label in periods.items() %}
+        <a href="{{ url_for('pages.kibana', period=value) }}"{% if value == period %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="kibana-refresh">
+      <span>Actualisation auto · 1 min</span>
+      <form action="{{ url_for('pages.kibana') }}" method="get">
+        <input type="hidden" name="period" value="{{ period }}">
+        <button class="btn kibana-refresh-button" type="submit">Actualiser</button>
+      </form>
+    </div>
+  </div>
+  {% if dashboard_problem %}
+    <p class="kibana-status" role="status">{{ dashboard_problem }}</p>
+  {% else %}
+    <p class="kibana-note">La carte affiche les échecs associés à une position GeoIP.</p>
+    <p class="kibana-status" id="kibana-status" role="status">Chargement du tableau de bord…</p>
+    <iframe class="kibana-frame" id="kibana-dashboard" data-src="{{ embed_url }}" title="Tableau de bord sécurité et authentification" hidden></iframe>
+  {% endif %}
 </section>
+{% endblock %}
+
+{% block scripts %}
+{% if not dashboard_problem %}<script src="{{ url_for('static', filename='js/kibana.js') }}" defer></script>{% endif %}
 {% endblock %}

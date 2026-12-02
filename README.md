@@ -43,7 +43,7 @@ The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the brows
 
 1. Start the stack and ingest the demo logs using the Quick start commands above.
 2. Open Kibana at `http://localhost:5601` in the **Default** space. Go to **Stack Management → Saved Objects → Import** and select [`security-authentication.ndjson`](kibana/exports/security-authentication.ndjson). For updates, select **Automatically overwrite conflicts** to keep the dashboard link stable.
-3. In SentinelOps, open **Kibana / ELK**. The timeline, top ten source IPs and GeoIP map share the selected time range. The default is **Last 30 days** with a **1-minute** refresh. Use **Ouvrir dans Kibana** for the full-screen dashboard.
+3. In SentinelOps, open **Kibana / ELK**. Pick a period above the timeline, IP ranking and GeoIP map. The default is **30 jours**. The dashboard refreshes every minute, and **Actualiser** refreshes it on demand.
 
 The bundle contains the dashboard, two Lens charts, a map and the `security-logs-*` data view. The map groups failed logins that have coordinates from Logstash and uses Elastic Maps Service for its basemap. Use a browser with WebGL for the map.
 
