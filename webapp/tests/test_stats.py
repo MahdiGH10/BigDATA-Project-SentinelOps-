@@ -24,7 +24,7 @@ def es_response(*, total=22129, today=5, errors=7, errors_today=2, success=18887
         "aggregations": {
             "today": {"doc_count": today},
             "errors": {"doc_count": errors, "today": {"doc_count": errors_today}},
-            "outcomes": {"buckets": buckets([("success", success), ("failure", failure)])},
+            "auth": {"doc_count": success + failure, "outcomes": {"buckets": buckets([("success", success), ("failure", failure)])}},
             "window": {
                 "doc_count": window_total,
                 "per_day": {"buckets": [
@@ -34,7 +34,7 @@ def es_response(*, total=22129, today=5, errors=7, errors_today=2, success=18887
                 ]},
                 "levels": {"buckets": buckets([("INFO", 18887), ("WARN", 3234)])},
                 "services": {"buckets": buckets([("auth-service", 12000), ("ssh", 5000)])},
-                "outcomes": {"buckets": buckets([("success", w_success), ("failure", w_failure)])},
+                "auth": {"doc_count": window_total, "outcomes": {"buckets": buckets([("success", w_success), ("failure", w_failure)])}},
                 "failing_ips": {"doc_count": w_failure, "top": {"buckets": buckets([("45.155.205.176", 88), ("41.226.12.190", 33)])}},
                 "countries": {"buckets": buckets([("TN", 14861), ("RU", 110)])},
             },
@@ -204,15 +204,15 @@ def test_second_call_is_served_from_the_cache(world):
     assert first["cached"] is False and second["cached"] is True
     assert second["generated_at"] == first["generated_at"] and second["kpis"] == first["kpis"]
     assert len(fes.calls) == 1
-    assert redis.ttls == {"cache:stats:v3:days=30": 30}
-    assert "cached" not in json.loads(redis.store["cache:stats:v3:days=30"])
+    assert redis.ttls == {"cache:stats:v4:days=30": 30}
+    assert "cached" not in json.loads(redis.store["cache:stats:v4:days=30"])
 
 
 def test_cache_is_per_window(world):
     client, fes, redis, _ = world
     client.get("/api/v1/stats?days=7")
     client.get("/api/v1/stats?days=30")
-    assert sorted(redis.store) == ["cache:stats:v3:days=30", "cache:stats:v3:days=7"] and len(fes.calls) == 2
+    assert sorted(redis.store) == ["cache:stats:v4:days=30", "cache:stats:v4:days=7"] and len(fes.calls) == 2
 
 
 def test_redis_down_still_answers(world):
@@ -224,5 +224,16 @@ def test_redis_down_still_answers(world):
 
 def test_corrupt_cache_entry_is_ignored(world):
     client, _, redis, _ = world
-    redis.store["cache:stats:v3:days=30"] = "{not json"
+    redis.store["cache:stats:v4:days=30"] = "{not json"
     assert client.get("/api/v1/stats").get_json()["cached"] is False
+
+
+def test_outcome_figures_count_authentication_events_only(world):
+    aggs = build_request(NOW, 7)["aggs"]
+    auth = {"term": {"event.category": "authentication"}}
+    window = aggs["window"]["aggs"]
+    assert aggs["auth"]["filter"] == auth and window["auth"]["filter"] == auth
+    per_day = window["per_day"]["aggs"]
+    for name in ("successes", "failures"):
+        assert auth in per_day[name]["filter"]["bool"]["filter"], name
+    assert auth in window["failing_ips"]["filter"]["bool"]["filter"]
