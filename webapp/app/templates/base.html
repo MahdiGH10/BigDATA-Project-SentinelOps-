@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:,">  <!-- no favicon: avoids a 404 on every page -->
+  <title>{% block title %}Accueil{% endblock %} · SentinelOps</title>
+  <script src="https://cdn.tailwindcss.com/3.4.10"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen flex flex-col bg-[#f8fafb] text-slate-800">
+  <a href="#contenu" class="skip-link">Aller au contenu</a>
+
+  <header class="flex items-center gap-3 h-14 px-4 bg-[#112a3d] text-white">
+    <button type="button" id="menu-toggle" class="lg:hidden rounded px-2 py-1 border border-white/30"
+            aria-controls="sidebar" aria-expanded="false" aria-label="Ouvrir le menu">&#9776;</button>
+    <a href="{{ url_for('pages.index') }}" class="font-bold tracking-wide whitespace-nowrap">
+      <span class="text-teal-200">S / O</span><span class="ml-4 text-sm hidden sm:inline">SENTINELOPS</span>
+    </a>
+    <a id="health-indicator" href="/health" class="ml-auto text-xs font-semibold text-slate-300" aria-live="polite">&#9679; ELK …</a>
+  </header>
+
+  <div class="flex flex-1 min-w-0">
+    <nav id="sidebar" class="hidden lg:block w-52 shrink-0 bg-[#172d3b] text-slate-300 p-3" aria-label="Menu principal">
+      <ul class="space-y-1">
+        {% for item in nav %}
+        <li>
+          <a href="{{ url_for(item.endpoint) }}"
+             class="block rounded-lg px-3 py-2 hover:bg-white/10 {% if request.endpoint == item.endpoint %}bg-[#1f5561] text-white font-semibold{% endif %}"
+             {% if request.endpoint == item.endpoint %}aria-current="page"{% endif %}>{{ item.label }}</a>
+        </li>
+        {% endfor %}
+        <li><a id="kibana-link" href="#" class="block rounded-lg px-3 py-2 hover:bg-white/10" target="_blank" rel="noopener">Kibana &#8599;</a></li>
+        <li><a href="/apidocs" class="block rounded-lg px-3 py-2 hover:bg-white/10">API &#8599;</a></li>
+      </ul>
+    </nav>
+
+    <main id="contenu" class="flex-1 min-w-0 p-4 lg:p-6">
+      <nav aria-label="Fil d'Ariane" class="text-xs text-slate-500 mb-2">
+        <ol class="flex flex-wrap gap-1">
+          <li><a href="{{ url_for('pages.index') }}" class="hover:underline">Accueil</a></li>
+          {% block crumbs %}{% endblock %}
+        </ol>
+      </nav>
+
+      <div id="notices" class="space-y-2 mb-3" role="status" aria-live="polite">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+          <div class="notice notice-{{ category if category in ('success', 'error', 'warning') else 'warning' }}">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+      </div>
+
+      <noscript><div class="notice notice-error">Cette interface nécessite JavaScript.</div></noscript>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <footer class="px-4 py-3 text-xs text-slate-500 border-t border-slate-200 bg-white">
+    SentinelOps · Mini-Projet ELK (ITBS) · Scénario C — Sécurité et authentification · Mahdi Gharbi ·
+    <a href="/apidocs" class="underline">Documentation API</a> · <a href="/health" class="underline">État des services</a>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

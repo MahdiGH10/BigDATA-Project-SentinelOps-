@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Page introuvable{% endblock %}
+{% block crumbs %}<li aria-hidden="true">/</li><li aria-current="page">Page introuvable</li>{% endblock %}
+{% block content %}
+<div class="card max-w-lg">
+  <h1 class="text-2xl font-semibold mb-2">404 · Page introuvable</h1>
+  <p class="text-sm text-slate-600 mb-4">L'adresse demandée n'existe pas dans SentinelOps.</p>
+  <a class="btn btn-primary" href="{{ url_for('pages.index') }}">Retour à l'accueil</a>
+</div>
+{% endblock %}
