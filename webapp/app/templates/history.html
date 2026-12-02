@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Historique{% endblock %}
+{% block crumbs %}<li aria-hidden="true">/</li><li aria-current="page">Historique</li>{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold">Historique des recherches</h1>
+<p class="text-sm text-slate-500 mb-4">Les 50 dernières recherches enregistrées dans MongoDB.</p>
+<section class="card"><div id="history-list" class="table-wrap"></div></section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/history.js') }}"></script>
+{% endblock %}

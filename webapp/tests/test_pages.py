@@ -101,3 +101,21 @@ def test_third_party_scripts_are_version_pinned():
             continue  # pinned through a template variable, checked in test_openapi
         for url in re.findall(r'(?:src|href)="(https://[^"]+)"', template.read_text()):
             assert re.search(r"\d+\.\d+\.\d+", url), f"{template.name}: {url}"
+
+
+def test_search_page_has_all_filters_results_detail_and_export(client):
+    html = client.get("/search", headers=BROWSER).get_data(as_text=True)
+    for element_id in ("q", "level", "service", "from", "to", "reset", "summary", "export", "results", "detail", "detail-close"):
+        assert f'id="{element_id}"' in html, element_id
+    for level in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
+        assert f">{level}</option>" in html
+    assert "<dialog" in html and "Rechercher</button>" in html and "90 jours" in html
+    for column in ("Date / heure", "Niveau", "Service", "Message / contexte", "Actions"):
+        assert column in html
+
+
+def test_history_page_and_menu(client):
+    html = client.get("/history", headers=BROWSER).get_data(as_text=True)
+    assert 'id="history-list"' in html and "js/history.js" in html
+    assert [item["label"] for item in NAV] == ["Vue SOC", "Importer", "Explorer", "Historique"]
+    assert 'href="/search"' in client.get("/", headers=BROWSER).get_data(as_text=True)
