@@ -8,7 +8,8 @@ Usage:
 Planted scenarios (so alerts and dashboards have something real to find):
   * brute force: one public IP, 8 failed logins on one account within 2 minutes, then a success
   * foreign login: successful login from a country outside ALLOWED_COUNTRIES
-  * SQLi probe: failed login with a SQL injection payload in the path
+  * SQLi probe: failed login with a SQL injection payload in the path (level CRITICAL)
+  * account lockout during the brute force (level ERROR) and ~2 % authentication backend timeouts (ERROR)
   * a few malformed lines (to exercise parse-error handling / rejected counts)
 """
 from __future__ import annotations
@@ -39,11 +40,11 @@ def ip(prefixes: list[str]) -> str:
 
 
 def event(ts: datetime, *, user=None, ip_addr=None, outcome=None, action="login",
-          service=None, path=None, msg=None) -> dict:
+          service=None, path=None, msg=None, level=None) -> dict:
     svc, default_path, port = service or random.choice(SERVICES)
     outcome = outcome or random.choices(["success", "failure"], weights=[85, 15])[0]
     user = user or random.choice(USERS)
-    level = "INFO" if outcome == "success" else "WARN"
+    level = level or ("INFO" if outcome == "success" else "WARN")
     return {
         "ts": ts.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "level": level,
@@ -64,13 +65,18 @@ def build(n: int, start: datetime) -> list[dict]:
     for _ in range(n):
         t += timedelta(seconds=random.randint(5, 90))
         action = random.choices(["login", "logout", "mfa"], weights=[80, 12, 8])[0]
-        events.append(event(t, action=action))
+        if random.random() < 0.02:  # the backend sometimes fails: a real error, not a wrong password
+            events.append(event(t, action=action, outcome="failure", level="ERROR", msg="Authentication backend timeout"))
+        else:
+            events.append(event(t, action=action))
 
     # brute force
     attacker, victim, bt = ip(FOREIGN_IPS), "admin", start + timedelta(hours=3)
     for i in range(8):
+        locked = i >= 5  # after five failures the account is locked
         events.append(event(bt + timedelta(seconds=12 * i), user=victim, ip_addr=attacker,
-                            outcome="failure", service=SERVICES[3], msg="Invalid password"))
+                            outcome="failure", service=SERVICES[3], level="ERROR" if locked else None,
+                            msg="Account locked after repeated failures" if locked else "Invalid password"))
     events.append(event(bt + timedelta(seconds=110), user=victim, ip_addr=attacker,
                         outcome="success", service=SERVICES[3], msg="Login successful"))
     # foreign successful login
@@ -79,7 +85,7 @@ def build(n: int, start: datetime) -> list[dict]:
     # SQLi probe
     events.append(event(start + timedelta(hours=6), user="unknown", ip_addr=ip(FOREIGN_IPS),
                         outcome="failure", path="/login?user=admin'--",
-                        msg="Rejected credentials: SQL syntax in username"))
+                        msg="Rejected credentials: SQL syntax in username", level="CRITICAL"))
     events.sort(key=lambda e: e["ts"])
     return events
 
