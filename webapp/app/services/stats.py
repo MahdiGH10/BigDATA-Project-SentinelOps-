@@ -72,7 +72,7 @@ def build_request(now: datetime, days: int) -> dict[str, Any]:
                                            "min_doc_count": 0,
                                            "extended_bounds": {"min": first.strftime("%Y-%m-%d"),
                                                                "max": today.strftime("%Y-%m-%d")}},
-                        "aggs": {"failures": {"filter": failure}},
+                        "aggs": {"failures": {"filter": failure}, "successes": {"filter": {"term": {"event.outcome": "success"}}}},
                     },
                     "levels": {"terms": {"field": "log.level", "size": TOP_N}},
                     "services": {"terms": {"field": "service.name", "size": SERVICES_N}},
@@ -107,7 +107,8 @@ def _from_es(resp: Mapping[str, Any], now: datetime, days: int) -> dict[str, Any
         },
         "window": {"days": days, "from": first.isoformat(), "to": now.astimezone(UTC).date().isoformat()},
         "series": {
-            "logs_per_day": [{"date": b["key_as_string"], "total": b["doc_count"], "failures": b["failures"]["doc_count"]}
+            "logs_per_day": [{"date": b["key_as_string"], "total": b["doc_count"], "failures": b["failures"]["doc_count"],
+                              "successes": b["successes"]["doc_count"]}
                              for b in window["per_day"]["buckets"]],
             "by_level": [{"key": b["key"], "count": b["doc_count"]} for b in window["levels"]["buckets"]],
             "by_service": [{"key": b["key"], "count": b["doc_count"]} for b in window["services"]["buckets"]],
@@ -127,7 +128,7 @@ def _uploads() -> tuple[int, dict[str, int]]:
 
 
 def _cache_key(days: int) -> str:
-    return f"cache:stats:v2:days={days}"  # v2: series.by_service added
+    return f"cache:stats:v3:days={days}"  # v3: series.by_service and per-day successes added
 
 
 def _cache_get(days: int) -> dict[str, Any] | None:
