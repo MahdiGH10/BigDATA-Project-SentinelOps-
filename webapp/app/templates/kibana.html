@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Espace Kibana{% endblock %}
+{% block color_scheme %}dark{% endblock %}
+{% block body_class %}kibana-shell{% endblock %}
+{% block brand %}<span class="kibana-brand"><span class="kibana-mark" aria-hidden="true">S</span><span>Sentinel<span class="kibana-brand-accent">Ops</span></span></span>{% endblock %}
+{% block crumbs %}<li><span aria-current="page"> / Espace Kibana</span></li>{% endblock %}
+
+{% block content %}
+<section class="kibana-workspace" aria-labelledby="kibana-heading">
+  <div class="kibana-heading">
+    <div>
+      <h1 id="kibana-heading">{{ title }}</h1>
+      <p>{{ subtitle }}</p>
+    </div>
+  </div>
+  <nav class="kibana-views" aria-label="Tableaux de bord de sécurité">
+    {% for value, item in dashboards.items() %}
+      <a href="{{ url_for('pages.kibana', dashboard=value, period=period) }}"{% if value == dashboard %} aria-current="page"{% endif %}>{{ item[0] }}</a>
+    {% endfor %}
+  </nav>
+  <div class="kibana-toolbar">
+    <nav class="kibana-periods" aria-label="Période du tableau de bord">
+      {% for value, label in periods.items() %}
+        <a href="{{ url_for('pages.kibana', dashboard=dashboard, period=value) }}"{% if value == period %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="kibana-refresh">
+      <span>Actualisation auto · 0,5 s</span>
+      <form action="{{ url_for('pages.kibana') }}" method="get">
+        <input type="hidden" name="dashboard" value="{{ dashboard }}">
+        <input type="hidden" name="period" value="{{ period }}">
+        <button class="btn kibana-refresh-button" type="submit">Actualiser</button>
+      </form>
+    </div>
+  </div>
+  {% if dashboard_problem %}
+    <p class="kibana-status" role="status">{{ dashboard_problem }}</p>
+  {% else %}
+    {% if dashboard == 'authentication' %}<p class="kibana-note">La carte affiche les échecs associés à une position GeoIP.</p>{% endif %}
+    <p class="kibana-status" id="kibana-status" role="status">Chargement du tableau de bord…</p>
+    <iframe class="kibana-frame" id="kibana-dashboard" data-src="{{ embed_url }}" title="{{ title }}" hidden></iframe>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if not dashboard_problem %}<script src="{{ url_for('static', filename='js/kibana.js') }}" defer></script>{% endif %}
+{% endblock %}

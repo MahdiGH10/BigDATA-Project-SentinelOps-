@@ -3,6 +3,8 @@ import os
 
 class Config:
     APP_ENV = os.getenv("APP_ENV", "dev")  # dev | staging | prod
+    KIBANA_PORT = int(os.getenv("KIBANA_PORT", "5601"))
+    KIBANA_INTERNAL_URL = os.getenv("KIBANA_INTERNAL_URL", "http://kibana:5601")
     SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "dev-only-change-me")
     ES_URL = os.getenv("ES_URL", "http://localhost:9200")
     MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")

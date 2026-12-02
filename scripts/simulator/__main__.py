@@ -29,7 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     live.add_argument("--host", default="logstash")
     live.add_argument("--port", type=int, default=5044)
     live.add_argument("--rate", type=float, default=5)
-    live.add_argument("--duration", type=float, help="seconds (default: until Ctrl+C)")
+    live.add_argument("--duration", type=float, help="maximum runtime in seconds")
+    live.add_argument("--count", type=int, help="maximum number of events sent")
     args = parser.parse_args(argv)
 
     if args.command == "list":
@@ -42,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             raise ValueError(f"unknown scenario(s): {', '.join(sorted(unknown))}")
         if args.command == "stream":
-            stream.run(args.host, args.port, chosen, args.rate, args.duration, args.seed)
+            stream.run(args.host, args.port, chosen, args.rate, args.duration, args.seed, count=args.count)
             return 0
         end = (datetime.fromisoformat(args.end) if args.end else datetime.now(UTC)).replace(microsecond=0)
         end = end if end.tzinfo else end.replace(tzinfo=UTC)

@@ -1,10 +1,15 @@
 """Layout, menu, 404 and the front-end safety rule (SCRUM-27)."""
 import re
+from contextlib import nullcontext
+from html import unescape
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from app import create_app
+from app.routes import pages
 from app.routes.pages import NAV
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
@@ -12,7 +17,8 @@ BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setattr(pages, "urlopen", lambda url, *, timeout: nullcontext())
     app = create_app()
     app.config["TESTING"] = True
     return app.test_client()
@@ -89,10 +95,13 @@ def test_upload_page_has_dropzone_checks_progress_and_history(client):
     client.application.config["MAX_CONTENT_LENGTH"] = 7 * 1024 * 1024
     html = client.get("/upload", headers=BROWSER).get_data(as_text=True)
     assert 'data-max-bytes="7340032"' in html and "maximum 7 Mo" in html  # the browser checks the server's limit
-    for element_id in ("dropzone", "file", "format", "preview-button", "upload-button", "progress", "tracking",
+    for element_id in ("dropzone", "file", "preview-button", "upload-button", "progress", "tracking",
                        "filter-status", "filter-from", "filter-to", "history"):
         assert f'id="{element_id}"' in html, element_id
+    assert 'id="format"' not in html
     assert 'accept=".csv,.jsonl,.txt"' in html and "datatables.net/2.1.8" in html and "jquery-3.7.1" in html
+    assert '<th scope="col">Format</th>' in html
+    assert 'value="processing">Ingestion en cours' in html and 'value="indexed">Indexé' in html
 
 
 def test_third_party_scripts_are_version_pinned():
@@ -117,5 +126,61 @@ def test_search_page_has_all_filters_results_detail_and_export(client):
 def test_history_page_and_menu(client):
     html = client.get("/history", headers=BROWSER).get_data(as_text=True)
     assert 'id="history-list"' in html and "js/history.js" in html
-    assert [item["label"] for item in NAV] == ["Vue SOC", "Importer", "Explorer", "Historique"]
+    assert [item["label"] for item in NAV] == ["Vue SOC", "Importer", "Explorer", "Historique", "Kibana / ELK"]
     assert 'href="/search"' in client.get("/", headers=BROWSER).get_data(as_text=True)
+
+
+@pytest.mark.parametrize(("origin", "port", "expected"), [
+    ("http://localhost:8000", 5601, "http://localhost:5601"),
+    ("http://127.0.0.1:8100", 5701, "http://127.0.0.1:5701"),
+    ("http://[::1]:8000", 5601, "http://[::1]:5601"),
+])
+def test_kibana_page_embeds_only_the_saved_dashboard(client, origin, port, expected):
+    client.application.config["KIBANA_PORT"] = port
+    response = client.get("/kibana?period=15m", base_url=origin, headers=BROWSER)
+    html = response.get_data(as_text=True)
+    source = unescape(re.search(r'data-src="([^"]+)"', html)[1])
+    url, options = source.split("?", 1)
+
+    assert response.status_code == 200
+    assert 'href="/kibana"' in html and "Kibana / ELK" in html
+    assert url == f"{expected}/app/dashboards#/view/sentinelops-security-authentication"
+    assert parse_qs(options) == {
+        "embed": ["true"],
+        "hide-filter-bar": ["true"],
+        "_a": ["(viewMode:view)"],
+        "_g": ["(refreshInterval:(pause:!f,value:500),time:(from:now-15m,to:now))"],
+    }
+    assert 'href="/kibana?dashboard=authentication&amp;period=15m" aria-current="true"' in html
+    assert "Actualiser" in html and "Ouvrir dans Kibana" not in html
+
+
+def test_unknown_kibana_period_uses_the_default(client):
+    html = client.get("/kibana?period=unknown").get_data(as_text=True)
+    assert 'href="/kibana?dashboard=authentication&amp;period=15m" aria-current="true"' in html
+    assert "now-15m" in html
+    assert "Actualisation auto · 0,5 s" in html
+
+
+def test_kibana_switches_dashboards_and_keeps_the_period(client):
+    html = client.get("/kibana?dashboard=intrusions&period=24h").get_data(as_text=True)
+    assert '/view/sentinelops-security-intrusions?' in html and 'now-24h' in html
+    assert 'href="/kibana?dashboard=intrusions&amp;period=24h" aria-current="page"' in html
+    assert 'href="/kibana?dashboard=audit&amp;period=24h"' in html
+    assert 'name="dashboard" value="intrusions"' in html
+
+
+@pytest.mark.parametrize(("error", "message"), [
+    (HTTPError("", 404, "Not Found", {}, None), "doit être importé"),
+    (URLError("Connection refused"), "est indisponible"),
+])
+def test_kibana_page_explains_why_a_dashboard_cannot_load(client, monkeypatch, error, message):
+    def fail(url, *, timeout):
+        assert urlsplit(url).path == "/api/saved_objects/dashboard/sentinelops-security-authentication"
+        raise error
+
+    monkeypatch.setattr(pages, "urlopen", fail)
+    response = client.get("/kibana")
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert message in html and '<iframe' not in html

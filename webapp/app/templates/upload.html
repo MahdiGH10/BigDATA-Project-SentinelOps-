@@ -17,14 +17,6 @@
   <p id="file-info" class="text-sm mt-2" aria-live="polite">Aucun fichier sélectionné.</p>
 
   <div class="flex flex-wrap items-end gap-3 mt-3">
-    <label class="text-sm">Type
-      <select id="format" class="field">
-        <option value="">Automatique (extension)</option>
-        <option value="csv">CSV</option>
-        <option value="jsonl">JSON Lines</option>
-        <option value="txt">TXT</option>
-      </select>
-    </label>
     <button type="button" id="preview-button" class="btn btn-secondary" disabled>Prévisualiser</button>
     <button type="button" id="upload-button" class="btn btn-primary" disabled>Importer</button>
   </div>
@@ -48,10 +40,10 @@
     <label class="text-sm">Statut
       <select id="filter-status" class="field">
         <option value="">Tous</option>
-        <option value="validated">validé</option>
-        <option value="queued">en file</option>
-        <option value="processing">traitement</option>
-        <option value="indexed">indexé</option>
+        <option value="validated">Validé</option>
+        <option value="queued">En attente d’ingestion</option>
+        <option value="processing">Ingestion en cours</option>
+        <option value="indexed">Indexé</option>
         <option value="partial">partiel</option>
         <option value="failed">échec</option>
       </select>
@@ -62,7 +54,7 @@
   </div>
   <div class="table-wrap">
     <table id="history" class="data-table">
-      <thead><tr><th scope="col">Nom</th><th scope="col">Date d'envoi</th><th scope="col">Taille</th><th scope="col">Statut</th><th scope="col">Logs indexés</th><th scope="col">Actions</th></tr></thead>
+      <thead><tr><th scope="col">Nom</th><th scope="col">Date d'envoi</th><th scope="col">Taille</th><th scope="col">Statut</th><th scope="col">Logs indexés</th><th scope="col">Format</th><th scope="col">Actions</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
