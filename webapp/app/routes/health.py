@@ -70,9 +70,9 @@ def _tcp_open(addr: str, timeout: float) -> bool:
 
 
 def _probe_logstash() -> tuple[str, str | None]:
-    """Monitoring API first. Logstash 8.15.3's API is nondeterministic at startup (sometimes it accepts connections and never
-    answers while ingestion works), so when it fails we check the stream input port: reachable => "degraded" (we cannot verify
-    the pipelines, and we say so), not a false "down" and never a false "up"."""
+    """Monitoring API first. In Logstash 8.15.3 the API can be unresponsive for several minutes after startup (accepts
+    connections, returns nothing) while ingestion works, so when it fails we check the stream input port: reachable => "degraded"
+    (we cannot verify the pipelines, and we say so), not a false "down" and never a false "up"."""
     cfg = current_app.config
     base = cfg["LOGSTASH_URL"].rstrip("/")
     try:
