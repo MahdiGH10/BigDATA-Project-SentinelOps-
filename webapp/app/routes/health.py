@@ -8,6 +8,7 @@ The checks run in parallel, so the answer takes about as long as the slowest one
 """
 import json
 import logging
+import socket
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +25,7 @@ log = logging.getLogger(__name__)
 CRITICAL = ("elasticsearch", "mongodb")  # without these the application cannot do its job
 HARD_TIMEOUT = 4.0  # seconds: no single check may hold the answer longer than this
 LOGSTASH_TIMEOUT = 2.0
+LOGSTASH_TCP_TIMEOUT = 1.0  # worst case for the whole Logstash check: 2.0 + 1.0, below HARD_TIMEOUT
 
 
 def _short(exc: Exception) -> str:
@@ -58,11 +60,29 @@ def _probe_redis() -> tuple[str, str | None]:
     return "up", f"used_memory {memory}" if memory else None
 
 
+def _tcp_open(addr: str, timeout: float) -> bool:
+    host, _, port = addr.rpartition(":")
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
 def _probe_logstash() -> tuple[str, str | None]:
+    """Monitoring API first. Logstash 8.15.3's API is nondeterministic at startup (sometimes it accepts connections and never
+    answers while ingestion works), so when it fails we check the stream input port: reachable => "degraded" (we cannot verify
+    the pipelines, and we say so), not a false "down" and never a false "up"."""
     cfg = current_app.config
     base = cfg["LOGSTASH_URL"].rstrip("/")
-    status = _get_json(f"{base}/").get("status")
-    loaded = set(_get_json(f"{base}/_node/pipelines").get("pipelines", {}))
+    try:
+        status = _get_json(f"{base}/").get("status")
+        loaded = set(_get_json(f"{base}/_node/pipelines").get("pipelines", {}))
+    except Exception as exc:
+        log.warning("logstash monitoring API failed: %s", exc)
+        if _tcp_open(cfg["LOGSTASH_INPUT_ADDR"], LOGSTASH_TCP_TIMEOUT):
+            return "degraded", "monitoring API unresponsive; stream input accepting connections"
+        raise
     missing = [name for name in cfg["LOGSTASH_PIPELINES"] if name not in loaded]
     if missing:
         return "degraded", f"pipeline missing: {', '.join(missing)}"
