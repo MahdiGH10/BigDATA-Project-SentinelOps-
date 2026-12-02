@@ -152,7 +152,7 @@ def _schemas() -> dict[str, Any]:
             }),
             "files": _obj({"by_status": {"type": "object", "nullable": True, "additionalProperties": _i()}}),
             "series": _obj({
-                "logs_per_day": _arr(_obj({"date": _s(format="date"), "total": _i(), "failures": _i()})),
+                "logs_per_day": _arr(_obj({"date": _s(format="date"), "total": _i(), "failures": _i(), "successes": _i()})),
                 "by_level": counted("key"), "by_service": counted("key"), "by_outcome": counted("key"), "top_failing_ips": counted("ip"),
                 "top_countries": counted("country"),
             }),

@@ -524,6 +524,9 @@
                     "failures": {
                       "type": "integer"
                     },
+                    "successes": {
+                      "type": "integer"
+                    },
                     "total": {
                       "type": "integer"
                     }
@@ -531,7 +534,8 @@
                   "required": [
                     "date",
                     "total",
-                    "failures"
+                    "failures",
+                    "successes"
                   ],
                   "type": "object"
                 },
