@@ -61,7 +61,7 @@ def test_search_and_export_document_exactly_the_parameters_the_code_reads():
     seen = _Recorder()
     parse_params(seen, now=datetime(2026, 12, 1, tzinfo=UTC))
     assert query_names("/api/v1/logs") == seen.read
-    assert query_names("/api/v1/logs/export") == seen.read - {"page"}
+    assert query_names("/api/v1/logs/export") == seen.read - {"page", "record"}
 
 
 def test_every_operation_is_complete():

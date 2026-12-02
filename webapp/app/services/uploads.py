@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from flask import current_app
-from pymongo import DESCENDING
+from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import PyMongoError
 from werkzeug.utils import secure_filename
 
@@ -26,6 +26,7 @@ log = logging.getLogger(__name__)
 
 STATUSES = ("validated", "queued", "processing", "indexed", "partial", "failed")
 _CHUNK = 1024 * 1024
+SORT_FIELDS = ("created_at", "size_bytes", "original_name", "status", "rows_total")
 
 
 class StorageError(Exception):
@@ -153,13 +154,20 @@ def get_upload(file_id: str) -> dict[str, Any] | None:
     return _public(doc) if doc else None
 
 
-def list_uploads(page: int, page_size: int, status: str | None) -> dict[str, Any]:
-    query = {"status": status} if status else {}
+def list_uploads(page: int, page_size: int, status: str | None, *, start: datetime | None = None,
+                 end: datetime | None = None, sort: str = "-created_at") -> dict[str, Any]:
+    query: dict[str, Any] = {"status": status} if status else {}
+    window = {op: value for op, value in (("$gte", start), ("$lte", end)) if value}
+    if window:
+        query["created_at"] = window
+    field, direction = sort.lstrip("-"), DESCENDING if sort.startswith("-") else ASCENDING
+    order = [(field, direction)]
+    if field != "created_at":
+        order.append(("created_at", DESCENDING))  # stable order between pages
     try:
         col = _collection()
         total = col.count_documents(query)
-        cursor = (col.find(query).sort("created_at", DESCENDING)
-                  .skip((page - 1) * page_size).limit(page_size))
+        cursor = col.find(query).sort(order).skip((page - 1) * page_size).limit(page_size)
         items = [_public(doc) for doc in cursor]
     except PyMongoError as exc:
         log.error("mongo list failed: %s", exc)

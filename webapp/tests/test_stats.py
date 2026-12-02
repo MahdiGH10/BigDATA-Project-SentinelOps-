@@ -33,6 +33,7 @@ def es_response(*, total=22129, today=5, errors=7, errors_today=2, success=18887
                     {"key_as_string": "2026-12-01", "doc_count": 5, "failures": {"doc_count": 1}},
                 ]},
                 "levels": {"buckets": buckets([("INFO", 18887), ("WARN", 3234)])},
+                "services": {"buckets": buckets([("auth-service", 12000), ("ssh", 5000)])},
                 "outcomes": {"buckets": buckets([("success", w_success), ("failure", w_failure)])},
                 "failing_ips": {"doc_count": w_failure, "top": {"buckets": buckets([("45.155.205.176", 88), ("41.226.12.190", 33)])}},
                 "countries": {"buckets": buckets([("TN", 14861), ("RU", 110)])},
@@ -133,6 +134,8 @@ def test_kpis_and_series_from_the_elasticsearch_answer(world):
     assert s["logs_per_day"][0] == {"date": "2026-11-29", "total": 0, "failures": 0}   # zero-filled day kept
     assert s["logs_per_day"][1] == {"date": "2026-11-30", "total": 2011, "failures": 401}
     assert s["by_level"] == [{"key": "INFO", "count": 18887}, {"key": "WARN", "count": 3234}]
+    assert s["by_service"] == [{"key": "auth-service", "count": 12000}, {"key": "ssh", "count": 5000}]
+    assert fes.calls[0]["aggs"]["window"]["aggs"]["services"] == {"terms": {"field": "service.name", "size": 50}}
     assert s["by_outcome"] == [{"key": "success", "count": 18887}, {"key": "failure", "count": 3234}, {"key": "unknown", "count": 0}]
     assert s["top_failing_ips"][0] == {"ip": "45.155.205.176", "count": 88}
     assert s["top_countries"][0] == {"country": "TN", "count": 14861}
@@ -201,15 +204,15 @@ def test_second_call_is_served_from_the_cache(world):
     assert first["cached"] is False and second["cached"] is True
     assert second["generated_at"] == first["generated_at"] and second["kpis"] == first["kpis"]
     assert len(fes.calls) == 1
-    assert redis.ttls == {"cache:stats:v1:days=30": 30}
-    assert "cached" not in json.loads(redis.store["cache:stats:v1:days=30"])
+    assert redis.ttls == {"cache:stats:v2:days=30": 30}
+    assert "cached" not in json.loads(redis.store["cache:stats:v2:days=30"])
 
 
 def test_cache_is_per_window(world):
     client, fes, redis, _ = world
     client.get("/api/v1/stats?days=7")
     client.get("/api/v1/stats?days=30")
-    assert sorted(redis.store) == ["cache:stats:v1:days=30", "cache:stats:v1:days=7"] and len(fes.calls) == 2
+    assert sorted(redis.store) == ["cache:stats:v2:days=30", "cache:stats:v2:days=7"] and len(fes.calls) == 2
 
 
 def test_redis_down_still_answers(world):
@@ -221,5 +224,5 @@ def test_redis_down_still_answers(world):
 
 def test_corrupt_cache_entry_is_ignored(world):
     client, _, redis, _ = world
-    redis.store["cache:stats:v1:days=30"] = "{not json"
+    redis.store["cache:stats:v2:days=30"] = "{not json"
     assert client.get("/api/v1/stats").get_json()["cached"] is False

@@ -19,7 +19,7 @@ from .services.search import (
     Q_MAX_LEN,
     SORTS,
 )
-from .services.uploads import STATUSES
+from .services.uploads import SORT_FIELDS, STATUSES
 from .services.validation import CSV_HEADER, FORMAT_BY_EXT, MAX_WARNINGS, PREVIEW_ROWS
 
 # Values used for the exported file, independent of the environment variables of whoever exports it.
@@ -153,7 +153,7 @@ def _schemas() -> dict[str, Any]:
             "files": _obj({"by_status": {"type": "object", "nullable": True, "additionalProperties": _i()}}),
             "series": _obj({
                 "logs_per_day": _arr(_obj({"date": _s(format="date"), "total": _i(), "failures": _i()})),
-                "by_level": counted("key"), "by_outcome": counted("key"), "top_failing_ips": counted("ip"),
+                "by_level": counted("key"), "by_service": counted("key"), "by_outcome": counted("key"), "top_failing_ips": counted("ip"),
                 "top_countries": counted("country"),
             }),
             "warnings": _arr(_s()),
@@ -225,6 +225,10 @@ def _paths(cfg: Mapping[str, Any]) -> dict[str, Any]:
                 _query("page", _i(minimum=1, default=1), "Page number"),
                 _query("page_size", _i(minimum=1, maximum=100, default=20), "Uploads per page"),
                 _query("status", _s(enum=list(STATUSES)), "Only uploads in this state"),
+                _query("from", _s(), "Uploaded on or after (ISO-8601 date or datetime)", "2026-12-01"),
+                _query("to", _s(), "Uploaded on or before; a date means the end of that day", "2026-12-02"),
+                _query("sort", _s(enum=[p + f for f in SORT_FIELDS for p in ("", "-")], default="-created_at"),
+                       "'-' means descending"),
             ]),
         },
         "/api/v1/files/{file_id}": {"get": _op("Files", "One upload and its ingestion progress", {
@@ -235,7 +239,9 @@ def _paths(cfg: Mapping[str, Any]) -> dict[str, Any]:
         "/api/v1/logs": {"get": _op("Logs", "Search events", {
             "200": _json("Matching events and the time window really applied", _ref("SearchResult")),
             "400": _bad(f"'level' must be one of {', '.join(LEVELS)} (got 'FOO')"), "503": es_down,
-        }, parameters=_search_params(cfg, with_page=True),
+        }, parameters=[*_search_params(cfg, with_page=True),
+                       _query("record", _s(enum=["true", "false"], default="true"),
+                              "'false' keeps this call out of the search history (widgets, re-sorting)")],
             description="Page 1 searches are recorded in the search history. Unknown parameters are ignored.")},
         "/api/v1/logs/export": {"get": _op("Logs", "Export matching events as CSV", {
             "200": {"description": f"CSV, at most {cfg['LOGS_EXPORT_MAX_ROWS']} rows", "headers": csv_headers,

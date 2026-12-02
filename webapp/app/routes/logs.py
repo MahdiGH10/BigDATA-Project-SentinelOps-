@@ -36,7 +36,7 @@ def search_logs():
         return _error(400, "Bad Request", str(exc))
     except BackendError as exc:
         return _error(503, "Service Unavailable", str(exc))
-    if params.page == 1:  # page 1 = a new search; paging through results is not recorded
+    if params.page == 1 and params.record:  # page 1 = a new search; widgets and re-sorting pass record=false
         save_history(params, result["total"], result["took_ms"])
     return jsonify(result)
 

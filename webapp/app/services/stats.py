@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 ERROR_LEVELS = ("ERROR", "CRITICAL")
 TOP_N = 10
+SERVICES_N = 50  # the search page builds its service filter from this list
 
 
 class StatsBadRequest(ValueError):
@@ -74,6 +75,7 @@ def build_request(now: datetime, days: int) -> dict[str, Any]:
                         "aggs": {"failures": {"filter": failure}},
                     },
                     "levels": {"terms": {"field": "log.level", "size": TOP_N}},
+                    "services": {"terms": {"field": "service.name", "size": SERVICES_N}},
                     "outcomes": {"terms": {"field": "event.outcome", "size": 10}},
                     "failing_ips": {"filter": failure, "aggs": {"top": {"terms": {"field": "source.ip", "size": TOP_N}}}},
                     "countries": {"terms": {"field": "source.geo.country_iso_code", "size": TOP_N}},
@@ -108,6 +110,7 @@ def _from_es(resp: Mapping[str, Any], now: datetime, days: int) -> dict[str, Any
             "logs_per_day": [{"date": b["key_as_string"], "total": b["doc_count"], "failures": b["failures"]["doc_count"]}
                              for b in window["per_day"]["buckets"]],
             "by_level": [{"key": b["key"], "count": b["doc_count"]} for b in window["levels"]["buckets"]],
+            "by_service": [{"key": b["key"], "count": b["doc_count"]} for b in window["services"]["buckets"]],
             "by_outcome": [{"key": "success", "count": in_window.get("success", 0)},
                            {"key": "failure", "count": in_window.get("failure", 0)},
                            {"key": "unknown", "count": unknown}],
@@ -124,7 +127,7 @@ def _uploads() -> tuple[int, dict[str, int]]:
 
 
 def _cache_key(days: int) -> str:
-    return f"cache:stats:v1:days={days}"
+    return f"cache:stats:v2:days={days}"  # v2: series.by_service added
 
 
 def _cache_get(days: int) -> dict[str, Any] | None:

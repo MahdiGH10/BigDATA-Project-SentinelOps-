@@ -66,6 +66,7 @@ class SearchParams:
     window_defaulted: bool
     sort: str  # e.g. "-timestamp"
     page: int
+    record: bool = True  # False: do not save to search_history (widgets, sorting, paging)
 
 
 def iso(value: datetime) -> str:
@@ -104,7 +105,7 @@ def _services(raw: str | None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(items))
 
 
-def _instant(raw: str, name: str, *, end_of_day: bool) -> datetime:
+def parse_instant(raw: str, name: str, *, end_of_day: bool) -> datetime:
     try:
         if _DATE_ONLY.fullmatch(raw):
             day = datetime.fromisoformat(raw).date()
@@ -117,8 +118,8 @@ def _instant(raw: str, name: str, *, end_of_day: bool) -> datetime:
 
 def _window(args: Mapping[str, str], now: datetime, default_days: int, max_days: int) -> tuple[datetime, datetime, bool]:
     raw_from, raw_to = _clean(args.get("from")), _clean(args.get("to"))
-    end = _instant(raw_to, "to", end_of_day=True) if raw_to else now
-    start = _instant(raw_from, "from", end_of_day=False) if raw_from else end - timedelta(days=default_days)
+    end = parse_instant(raw_to, "to", end_of_day=True) if raw_to else now
+    start = parse_instant(raw_from, "from", end_of_day=False) if raw_from else end - timedelta(days=default_days)
     if start > end:
         raise SearchError("'from' must not be after 'to'")
     if end - start > timedelta(days=max_days):
@@ -143,6 +144,13 @@ def _sort(raw: str | None) -> str:
     if raw.lstrip("-") not in SORTS or raw.startswith("--"):
         raise SearchError(f"'sort' must be one of {', '.join(SORTS)} (optionally prefixed with '-')")
     return raw
+
+
+def _record(raw: str | None) -> bool:
+    raw = (_clean(raw) or "true").lower()
+    if raw not in ("true", "false"):
+        raise SearchError("'record' must be true or false")
+    return raw == "true"
 
 
 def parse_params(args: Mapping[str, str], *, now: datetime | None = None, default_days: int = 30,
@@ -174,6 +182,7 @@ def parse_params(args: Mapping[str, str], *, now: datetime | None = None, defaul
         q=q, levels=_levels(args.get("level")), services=_services(args.get("service")), ip=ip, user=user,
         outcome=outcome.lower() if outcome else None, file_id=file_id, start=start, end=end,
         window_defaulted=defaulted, sort=_sort(args.get("sort")), page=_page(args.get("page")) if with_page else 1,
+        record=_record(args.get("record")),
     )
 
 
