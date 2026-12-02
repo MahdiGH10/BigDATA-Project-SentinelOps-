@@ -22,6 +22,25 @@ make up                     # http://localhost:8000  ·  http://localhost:5601
 make seed && make ingest-sample && make count
 ```
 
+## API
+Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · OpenAPI file: [`docs/api/openapi.json`](docs/api/openapi.json)
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/v1/files/validate` | Check a log file and preview 10 rows; stores nothing |
+| `POST /api/v1/files` | Upload CSV / JSONL / TXT; Logstash ingests it (202 + id) |
+| `GET /api/v1/files` | Uploads, newest first (`page`, `page_size`, `status`) |
+| `GET /api/v1/files/{file_id}` | One upload and its real ingestion progress |
+| `GET /api/v1/logs` | Search events (`q`, `level`, `service`, `from`, `to`, `ip`, `user`, `outcome`, `file_id`, `sort`, `page`) |
+| `GET /api/v1/logs/export` | Same filters, as CSV |
+| `GET /api/v1/logs/{log_id}` | One event |
+| `GET /api/v1/search-history` | Recent searches |
+| `GET /api/v1/stats` | Overview KPIs and chart series (`days`) |
+| `GET /health` | Elasticsearch, MongoDB, Redis and Logstash status with latency |
+
+Errors are JSON `{error, detail}`. There is **no authentication or rate limiting yet** (SCRUM-32 / SCRUM-33); only run this locally.
+After changing the API: `cd webapp && python -m app.openapi > ../docs/api/openapi.json`.
+
 ## Repo
 | Path | What |
 |---|---|

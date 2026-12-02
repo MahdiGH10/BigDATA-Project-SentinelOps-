@@ -1,0 +1,1732 @@
+{
+  "components": {
+    "schemas": {
+      "Error": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "FilePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "preview": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rows_invalid": {
+            "type": "integer"
+          },
+          "rows_total": {
+            "type": "integer"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "filename",
+          "format",
+          "size_bytes",
+          "rows_total",
+          "rows_invalid",
+          "preview",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "Health": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "checks": {
+            "additionalProperties": false,
+            "properties": {
+              "elasticsearch": {
+                "additionalProperties": false,
+                "properties": {
+                  "detail": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "latency_ms": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "enum": [
+                      "up",
+                      "degraded",
+                      "down"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "latency_ms",
+                  "detail"
+                ],
+                "type": "object"
+              },
+              "logstash": {
+                "additionalProperties": false,
+                "properties": {
+                  "detail": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "latency_ms": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "enum": [
+                      "up",
+                      "degraded",
+                      "down"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "latency_ms",
+                  "detail"
+                ],
+                "type": "object"
+              },
+              "mongodb": {
+                "additionalProperties": false,
+                "properties": {
+                  "detail": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "latency_ms": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "enum": [
+                      "up",
+                      "degraded",
+                      "down"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "latency_ms",
+                  "detail"
+                ],
+                "type": "object"
+              },
+              "redis": {
+                "additionalProperties": false,
+                "properties": {
+                  "detail": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "latency_ms": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "enum": [
+                      "up",
+                      "degraded",
+                      "down"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "latency_ms",
+                  "detail"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "elasticsearch",
+              "mongodb",
+              "redis",
+              "logstash"
+            ],
+            "type": "object"
+          },
+          "dependencies": {
+            "additionalProperties": false,
+            "properties": {
+              "elasticsearch": {
+                "enum": [
+                  "up",
+                  "degraded",
+                  "down"
+                ],
+                "type": "string"
+              },
+              "logstash": {
+                "enum": [
+                  "up",
+                  "degraded",
+                  "down"
+                ],
+                "type": "string"
+              },
+              "mongodb": {
+                "enum": [
+                  "up",
+                  "degraded",
+                  "down"
+                ],
+                "type": "string"
+              },
+              "redis": {
+                "enum": [
+                  "up",
+                  "degraded",
+                  "down"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "elasticsearch",
+              "mongodb",
+              "redis",
+              "logstash"
+            ],
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "healthy",
+              "degraded",
+              "down"
+            ],
+            "type": "string"
+          },
+          "took_ms": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "checked_at",
+          "took_ms",
+          "dependencies",
+          "checks"
+        ],
+        "type": "object"
+      },
+      "HistoryEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "filters": {
+            "type": "object"
+          },
+          "hits": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "query": {
+            "nullable": true,
+            "type": "string"
+          },
+          "sort": {
+            "type": "string"
+          },
+          "took_ms": {
+            "type": "integer"
+          },
+          "user": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "query",
+          "filters",
+          "sort",
+          "page",
+          "hits",
+          "took_ms",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "HistoryList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "LogEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "@timestamp": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "destination": {
+            "type": "object"
+          },
+          "event": {
+            "type": "object"
+          },
+          "file": {
+            "type": "object"
+          },
+          "host": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "log": {
+            "type": "object"
+          },
+          "message": {
+            "type": "string"
+          },
+          "service": {
+            "type": "object"
+          },
+          "source": {
+            "type": "object"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "url": {
+            "type": "object"
+          },
+          "user": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "@timestamp"
+        ],
+        "type": "object"
+      },
+      "SearchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LogEvent"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "page_size": {
+            "type": "integer"
+          },
+          "took_ms": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "took_ms",
+          "window"
+        ],
+        "type": "object"
+      },
+      "Stats": {
+        "additionalProperties": false,
+        "properties": {
+          "cached": {
+            "type": "boolean"
+          },
+          "files": {
+            "additionalProperties": false,
+            "properties": {
+              "by_status": {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "nullable": true,
+                "type": "object"
+              }
+            },
+            "required": [
+              "by_status"
+            ],
+            "type": "object"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "kpis": {
+            "additionalProperties": false,
+            "properties": {
+              "auth_success_rate": {
+                "nullable": true,
+                "type": "number"
+              },
+              "files_uploaded": {
+                "nullable": true,
+                "type": "integer"
+              },
+              "logs_today": {
+                "type": "integer"
+              },
+              "logs_with_errors": {
+                "type": "integer"
+              },
+              "logs_with_errors_today": {
+                "type": "integer"
+              },
+              "total_logs": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total_logs",
+              "logs_today",
+              "logs_with_errors",
+              "logs_with_errors_today",
+              "files_uploaded",
+              "auth_success_rate"
+            ],
+            "type": "object"
+          },
+          "series": {
+            "additionalProperties": false,
+            "properties": {
+              "by_level": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "by_outcome": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "logs_per_day": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": {
+                      "format": "date",
+                      "type": "string"
+                    },
+                    "failures": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "total",
+                    "failures"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "top_countries": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "country": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "country",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "top_failing_ips": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "ip": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ip",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "logs_per_day",
+              "by_level",
+              "by_outcome",
+              "top_failing_ips",
+              "top_countries"
+            ],
+            "type": "object"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "window": {
+            "additionalProperties": false,
+            "properties": {
+              "days": {
+                "type": "integer"
+              },
+              "from": {
+                "format": "date",
+                "type": "string"
+              },
+              "to": {
+                "format": "date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "days",
+              "from",
+              "to"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "generated_at",
+          "cached",
+          "window",
+          "kpis",
+          "files",
+          "series",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "Upload": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "nullable": true,
+            "type": "string"
+          },
+          "file_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "csv",
+              "jsonl",
+              "txt"
+            ],
+            "type": "string"
+          },
+          "indexed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "original_name": {
+            "type": "string"
+          },
+          "progress_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "queued_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "reconciled_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "rows_indexed": {
+            "type": "integer"
+          },
+          "rows_invalid": {
+            "type": "integer"
+          },
+          "rows_rejected": {
+            "type": "integer"
+          },
+          "rows_total": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "validated",
+              "queued",
+              "processing",
+              "indexed",
+              "partial",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "original_name",
+          "format",
+          "size_bytes",
+          "rows_total",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "UploadAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "rows_invalid": {
+            "type": "integer"
+          },
+          "rows_total": {
+            "type": "integer"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "validated"
+            ],
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "format",
+          "filename",
+          "size_bytes",
+          "rows_total",
+          "rows_invalid",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "UploadPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Upload"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "page_size": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "Window": {
+        "additionalProperties": false,
+        "properties": {
+          "defaulted": {
+            "type": "boolean"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "defaulted"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Authentication-log monitoring (Scenario C).\n\n**Authentication:** none yet. Every endpoint is open; login and roles arrive with SCRUM-32, so no endpoint returns 401 or 403 today.\n\n**Rate limiting:** none yet (SCRUM-33), so no endpoint returns 429 today.\n\n**Errors** are JSON `{error, detail}`. **Pagination:** `page` (and `page_size` for uploads); `/api/v1/logs` has a fixed page size of 50 and stops at 10,000 results.",
+    "title": "SentinelOps API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/api/v1/files": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Uploads per page",
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only uploads in this state",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "validated",
+                "queued",
+                "processing",
+                "indexed",
+                "partial",
+                "failed"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadPage"
+                }
+              }
+            },
+            "description": "One page of uploads"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'status' must be one of: validated, queued, processing, indexed, partial, failed",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "List uploads, newest first",
+        "tags": [
+          "Files"
+        ]
+      },
+      "post": {
+        "description": "Bad rows inside an otherwise valid file are accepted and reported as warnings.",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "description": "Log file: .csv, .jsonl, .txt",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "format": {
+                    "description": "Optional; must match the file extension",
+                    "enum": [
+                      "csv",
+                      "jsonl",
+                      "txt"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadAccepted"
+                }
+              }
+            },
+            "description": "Accepted and handed to Logstash"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "CSV header must be exactly: ts,level,service,host_name,action,outcome,src_ip,user,dst_port,url_path,msg (got: a,b)",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "The data value transmitted exceeds the capacity limit.",
+                  "error": "Request Entity Too Large"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "File larger than 50 MB"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Could not store the uploaded file",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "Upload a file; Logstash ingests it",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
+    "/api/v1/files/validate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "description": "Log file: .csv, .jsonl, .txt",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "format": {
+                    "description": "Optional; must match the file extension",
+                    "enum": [
+                      "csv",
+                      "jsonl",
+                      "txt"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilePreview"
+                }
+              }
+            },
+            "description": "First 10 rows and up to 20 warnings"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "CSV header must be exactly: ts,level,service,host_name,action,outcome,src_ip,user,dst_port,url_path,msg (got: a,b)",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "The data value transmitted exceeds the capacity limit.",
+                  "error": "Request Entity Too Large"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "File larger than 50 MB"
+          }
+        },
+        "summary": "Check a file and preview it, without storing anything",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
+    "/api/v1/files/{file_id}": {
+      "get": {
+        "description": "The status comes from real Elasticsearch counts, never from the file having been moved.",
+        "parameters": [
+          {
+            "description": "32 lowercase hex characters",
+            "example": "4648678766e24dfab088b9c8da9d3e87",
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "The upload"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Unknown upload",
+                  "error": "Not Found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown or malformed id"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "One upload and its ingestion progress",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
+    "/api/v1/logs": {
+      "get": {
+        "description": "Page 1 searches are recorded in the search history. Unknown parameters are ignored.",
+        "parameters": [
+          {
+            "description": "Free text over message, user, service, host and URL path (all words)",
+            "example": "invalid password",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated: DEBUG, INFO, WARN, ERROR, CRITICAL (WARNING = WARN)",
+            "example": "WARN,ERROR",
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated service names, at most 10",
+            "example": "ssh",
+            "in": "query",
+            "name": "service",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "ISO-8601 date or datetime (UTC if no offset). Default: 30 days before 'to'. The window may not exceed 90 days",
+            "example": "2026-11-20",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "ISO-8601; a date means the end of that day. Default: now",
+            "example": "2026-11-24",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exact source IP (IPv4 or IPv6)",
+            "example": "203.0.113.7",
+            "in": "query",
+            "name": "ip",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exact user name",
+            "example": "alice",
+            "in": "query",
+            "name": "user",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Authentication outcome",
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "enum": [
+                "success",
+                "failure"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only events from one uploaded file",
+            "example": "4648678766e24dfab088b9c8da9d3e87",
+            "in": "query",
+            "name": "file_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "'-' means descending",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "-timestamp",
+              "enum": [
+                "timestamp",
+                "-timestamp",
+                "level",
+                "-level",
+                "service",
+                "-service"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page number; the page size is fixed at 50",
+            "example": 1,
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            },
+            "description": "Matching events and the time window really applied"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'level' must be one of DEBUG, INFO, WARN, ERROR, CRITICAL (got 'FOO')",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Elasticsearch is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "Search events",
+        "tags": [
+          "Logs"
+        ]
+      }
+    },
+    "/api/v1/logs/export": {
+      "get": {
+        "description": "Cells starting with = + - @ are prefixed with a quote so spreadsheets never execute them.",
+        "parameters": [
+          {
+            "description": "Free text over message, user, service, host and URL path (all words)",
+            "example": "invalid password",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated: DEBUG, INFO, WARN, ERROR, CRITICAL (WARNING = WARN)",
+            "example": "WARN,ERROR",
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Comma-separated service names, at most 10",
+            "example": "ssh",
+            "in": "query",
+            "name": "service",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "ISO-8601 date or datetime (UTC if no offset). Default: 30 days before 'to'. The window may not exceed 90 days",
+            "example": "2026-11-20",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "ISO-8601; a date means the end of that day. Default: now",
+            "example": "2026-11-24",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exact source IP (IPv4 or IPv6)",
+            "example": "203.0.113.7",
+            "in": "query",
+            "name": "ip",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exact user name",
+            "example": "alice",
+            "in": "query",
+            "name": "user",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Authentication outcome",
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "enum": [
+                "success",
+                "failure"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only events from one uploaded file",
+            "example": "4648678766e24dfab088b9c8da9d3e87",
+            "in": "query",
+            "name": "file_id",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "'-' means descending",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "-timestamp",
+              "enum": [
+                "timestamp",
+                "-timestamp",
+                "level",
+                "-level",
+                "service",
+                "-service"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "example": "timestamp,level,service,host,user,source_ip,country,event_action,event_outcome,url_path,message,file_id,event_id\n",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "CSV, at most 10000 rows",
+            "headers": {
+              "Content-Disposition": {
+                "description": "attachment; filename=\"logs-<UTC time>.csv\"",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Truncated": {
+                "description": "'true' when more events match than were exported",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Total-Hits": {
+                "description": "Exact number of matching events",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'sort' must be one of timestamp, level, service (optionally prefixed with '-')",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Elasticsearch is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "Export matching events as CSV",
+        "tags": [
+          "Logs"
+        ]
+      }
+    },
+    "/api/v1/logs/{log_id}": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Elasticsearch document id",
+            "example": "klbyD6IBcATpfrfTnN58",
+            "in": "path",
+            "name": "log_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogEvent"
+                }
+              }
+            },
+            "description": "The event"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Unknown log",
+                  "error": "Not Found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown or malformed id"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Elasticsearch is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "One event",
+        "tags": [
+          "Logs"
+        ]
+      }
+    },
+    "/api/v1/search-history": {
+      "get": {
+        "parameters": [
+          {
+            "description": "How many entries",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryList"
+                }
+              }
+            },
+            "description": "Saved searches"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'limit' must be between 1 and 100",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "Recent searches, newest first",
+        "tags": [
+          "Search history"
+        ]
+      }
+    },
+    "/api/v1/stats": {
+      "get": {
+        "description": "Cached for 30 seconds. If only MongoDB is down the file counts are null, with a warning.",
+        "parameters": [
+          {
+            "description": "Days covered by the chart series",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            },
+            "description": "KPIs are all-time or today (UTC); series cover the window"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'days' must be between 1 and 90",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Elasticsearch is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "summary": "Overview KPIs and chart series",
+        "tags": [
+          "Stats"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "healthy, or degraded (Redis or Logstash impaired)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "down: Elasticsearch or MongoDB is unavailable"
+          }
+        },
+        "summary": "Status of every dependency",
+        "tags": [
+          "Health"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Files"
+    },
+    {
+      "name": "Logs"
+    },
+    {
+      "name": "Stats"
+    },
+    {
+      "name": "Search history"
+    },
+    {
+      "name": "Health"
+    }
+  ]
+}
