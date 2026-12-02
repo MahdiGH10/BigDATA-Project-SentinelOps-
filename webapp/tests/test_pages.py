@@ -99,6 +99,8 @@ def test_upload_page_has_dropzone_checks_progress_and_history(client):
                        "filter-status", "filter-from", "filter-to", "history"):
         assert f'id="{element_id}"' in html, element_id
     assert 'accept=".csv,.jsonl,.txt"' in html and "datatables.net/2.1.8" in html and "jquery-3.7.1" in html
+    assert '<th scope="col">Format</th>' in html
+    assert 'value="processing">Ingestion en cours' in html and 'value="indexed">Indexé' in html
 
 
 def test_third_party_scripts_are_version_pinned():

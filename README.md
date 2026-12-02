@@ -47,6 +47,10 @@ The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the brows
 
 The bundle contains five dashboards and their panels using the shared `security-logs-*` data view.
 
+To see all five dashboards respond to an upload, import [`soc-demo.csv`](data/examples/soc-demo.csv) from **Importer**. The file contains 317 synthetic events dated December 2, 2026. Wait for **Indexé** and **317 / 317**, then open **Kibana / ELK**, select a period covering the sample, and click **Actualiser**. The authentication ranking gains 155 failures from `192.0.2.181`.
+
+Importer shows the file format and the confirmed Elasticsearch count as ingestion progresses. MongoDB stores the upload metadata and status in `uploads`. Supported formats are CSV, JSON Lines and TXT.
+
 | Dashboard | What to look for |
 |---|---|
 | Authentification | Successful and failed authentication over time, recurring source IPs, and failures with real GeoIP coordinates |

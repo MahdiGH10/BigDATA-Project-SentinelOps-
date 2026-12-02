@@ -66,7 +66,7 @@ const SO = (() => {
     return `${size.toFixed(unit ? 1 : 0)} ${units[unit]}`;
   }
   const levelBadge = (level) => el("span", { class: `badge level-${/^(DEBUG|INFO|WARN|ERROR|CRITICAL)$/.test(level) ? level : "DEBUG"}` }, level || "—");
-  const STATUS_LABELS = { validated: "validé", queued: "en file", processing: "traitement", indexed: "indexé", partial: "partiel", failed: "échec" };
+  const STATUS_LABELS = { validated: "Validé", queued: "En attente d’ingestion", processing: "Ingestion en cours", indexed: "Indexé", partial: "Ingestion partielle", failed: "Échec de l’ingestion" };
   const statusBadge = (status) => el("span", { class: `badge status-${Object.hasOwn(STATUS_LABELS, status) ? status : "queued"}` }, STATUS_LABELS[status] || status || "—");
 
   // ---- layout behaviour -----------------------------------------------------------------------------------

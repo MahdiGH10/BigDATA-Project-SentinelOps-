@@ -7,7 +7,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const maxBytes = Number($("upload-panel").dataset.maxBytes);
-  const EXTENSIONS = { csv: "csv", jsonl: "jsonl", txt: "txt" };
+  const FORMATS = { csv: "CSV", jsonl: "JSON Lines", txt: "TXT" };
+  const extension = (file) => file.name.match(/\.([^.]+)$/)?.[1].toLowerCase();
+  const formatBadge = (format) => SO.el("span", { class: "badge" }, Object.hasOwn(FORMATS, format) ? FORMATS[format] : "—");
   // the API serialises JSON with sorted keys, so the preview restores the log column order itself
   const FIELD_ORDER = ["ts", "level", "service", "host_name", "action", "outcome", "src_ip", "user", "dst_port", "url_path", "msg"];
   let selected = null;
@@ -16,13 +18,14 @@
 
   // ---- choosing a file ------------------------------------------------------------------------------------
   function problemWith(file) {
-    const ext = file.name.split(".").pop().toLowerCase();
-    if (ext === "json") return "Les tableaux JSON ne sont pas acceptés : utilisez JSON Lines (.jsonl).";
-    if (!Object.hasOwn(EXTENSIONS, ext)) return "Format non accepté : .csv, .jsonl ou .txt.";
+    const ext = extension(file);
+    if (ext === "json") return "Utilisez JSON Lines (.jsonl), avec un objet par ligne.";
+    if (ext === "pdf") return "PDF non pris en charge. Choisissez un journal CSV, JSON Lines ou TXT.";
+    if (!Object.hasOwn(FORMATS, ext)) return "Formats acceptés : .csv, .jsonl ou .txt.";
     if (file.size === 0) return "Le fichier est vide.";
     if (file.size > maxBytes - 4096) return `Fichier trop volumineux : ${SO.bytes(file.size)} (maximum ${SO.bytes(maxBytes)}).`;
     const declared = $("format").value;
-    if (declared && declared !== EXTENSIONS[ext]) return `Le type choisi (${declared}) ne correspond pas à l'extension .${ext}.`;
+    if (declared && declared !== ext) return `Le type choisi (${FORMATS[declared]}) ne correspond pas à l’extension .${ext}.`;
     return null;
   }
 
@@ -32,7 +35,9 @@
     $("preview-section").classList.add("hidden");
     SO.clear($("tracking"));
     const problem = selected ? problemWith(selected) : null;
-    $("file-info").textContent = selected ? `${selected.name} · ${SO.bytes(selected.size)}${problem ? ` — ${problem}` : ""}` : "Aucun fichier sélectionné.";
+    const ext = selected ? extension(selected) : undefined;
+    const label = Object.hasOwn(FORMATS, ext) ? FORMATS[ext] : (ext?.toUpperCase() || "Inconnu");
+    $("file-info").textContent = selected ? `${selected.name} · Type : ${label} · ${SO.bytes(selected.size)}${problem ? ` — ${problem}` : ""}` : "Aucun fichier sélectionné.";
     $("file-info").style.color = problem ? "var(--red)" : "";
     $("preview-button").disabled = $("upload-button").disabled = !selected || Boolean(problem);
   }
@@ -47,7 +52,7 @@
   // ---- preview --------------------------------------------------------------------------------------------
   function showPreview(data) {
     $("preview-section").classList.remove("hidden");
-    $("preview-title").textContent = `Aperçu · ${data.filename} · ${SO.number(data.rows_total)} lignes, ${SO.number(data.rows_invalid)} invalide(s)`;
+    $("preview-title").textContent = `Aperçu · ${data.filename} · ${FORMATS[data.format]} · ${SO.number(data.rows_total)} lignes, ${SO.number(data.rows_invalid)} invalide(s)`;
     SO.clear($("preview-warnings"));
     for (const w of data.warnings) $("preview-warnings").append(SO.el("div", { class: "notice notice-warning" }, `Ligne ${w.line} : ${w.problem}`));
     const rows = data.preview;
@@ -103,35 +108,56 @@
       $("progress-label").textContent = "Fichier reçu.";
       SO.notify("warning", `${body.filename} reçu : ingestion en cours, le succès sera confirmé par Elasticsearch.`);
       table?.ajax.reload(null, false);
-      track(body.id, body.filename);
+      track(body);
     });
     request.send(formData());
   }
 
-  async function track(fileId, name) {
+  function showTracking(file, name) {
+    const indexed = file.rows_indexed ?? 0;
+    const count = `${SO.number(indexed)} / ${SO.number(file.rows_total)} événements confirmés`;
+    SO.clear($("tracking"));
+    $("tracking").append(SO.el("p", { class: "text-sm" }, name, " · ", formatBadge(file.format), " ",
+      SO.statusBadge(file.status), ` · ${count}`,
+      file.rows_rejected ? ` · ${file.rows_rejected} ligne(s) rejetée(s)` : "", file.error ? ` · ${file.error}` : ""));
+    if (file.rows_total > 0) {
+      $("tracking").append(SO.el("progress", { class: "w-full h-3 mt-2", max: file.rows_total,
+        value: Math.min(indexed, file.rows_total), "aria-label": count }));
+    }
+  }
+
+  async function track(receipt) {
+    const { id: fileId, filename: name } = receipt;
     const generation = ++follow;
     const deadline = Date.now() + 5 * 60 * 1000;
     let announced = null;
+    let lastProgress = null;
+    showTracking(receipt, name);
     while (generation === follow && Date.now() < deadline) {
       const result = await SO.api(`/api/v1/files/${fileId}`);
       if (generation !== follow) return;
       if (result.ok) {
         const f = result.data;
-        SO.clear($("tracking"));
-        $("tracking").append(SO.el("p", { class: "text-sm" }, `${name} : `, SO.statusBadge(f.status),
-          ` ${SO.number(f.rows_indexed ?? 0)} / ${SO.number(f.rows_total)} événements confirmés`,
-          f.rows_rejected ? ` · ${f.rows_rejected} ligne(s) rejetée(s)` : "", f.error ? ` · ${f.error}` : ""));
+        const progress = JSON.stringify([f.status, f.rows_indexed, f.rows_rejected, f.error]);
+        if (progress !== lastProgress) {
+          lastProgress = progress;
+          showTracking(f, name);
+          table?.ajax.reload(null, false);
+        }
         if (f.status !== announced && ["indexed", "partial", "failed"].includes(f.status)) {
           announced = f.status;
-          table?.ajax.reload(null, false);
           if (f.status === "indexed") SO.notify("success", `${name} : ${SO.number(f.rows_indexed)} événements indexés.`);
           else SO.notify("error", `${name} : ${f.status === "partial" ? "ingestion partielle" : "ingestion en échec"}${f.error ? ` (${f.error})` : ""}.`);
         }
         if (f.status === "indexed") return;
       } else {
+        lastProgress = null;
         SO.state($("tracking"), "error", `Statut indisponible : ${result.error}`);
       }
       await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    if (generation === follow) {
+      $("tracking").append(SO.el("p", { class: "text-sm" }, "Suivi automatique terminé. Rechargez la page pour vérifier le statut dans l’historique."));
     }
   }
 
@@ -171,6 +197,7 @@
         column((r) => document.createTextNode(SO.bytes(r.size_bytes))),
         column((r) => SO.statusBadge(r.status)),
         column((r) => document.createTextNode(`${SO.number(r.rows_indexed ?? 0)} / ${SO.number(r.rows_total)}${r.rows_rejected ? ` · ${r.rows_rejected} rejetée(s)` : ""}`)),
+        { ...column((r) => formatBadge(r.format)), orderable: false },
         { ...column((r) => SO.el("a", { class: "underline", href: logsLink(r.file_id) }, "voir les logs")), orderable: false },
       ],
       language: {
