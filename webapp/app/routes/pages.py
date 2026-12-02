@@ -62,15 +62,15 @@ def kibana() -> str:
         dashboard = "authentication"
     dashboard_id = f"sentinelops-security-{dashboard}"
     _, title, subtitle = KIBANA_DASHBOARDS[dashboard]
-    period = request.args.get("period", "30d")
+    period = request.args.get("period", "15m")
     if period not in KIBANA_PERIODS:
-        period = "30d"
+        period = "15m"
     origin = urlsplit(request.host_url)
     hostname = origin.hostname
     if ":" in hostname:
         hostname = f"[{hostname}]"
     port = current_app.config["KIBANA_PORT"]
-    state = f"(refreshInterval:(pause:!f,value:60000),time:(from:now-{period},to:now))"
+    state = f"(refreshInterval:(pause:!f,value:500),time:(from:now-{period},to:now))"
     options = urlencode({"embed": "true", "hide-filter-bar": "true", "_a": "(viewMode:view)", "_g": state})
     fragment = f"/view/{dashboard_id}?{options}"
     embed_url = urlunsplit((origin.scheme, f"{hostname}:{port}", "/app/dashboards", "", fragment))

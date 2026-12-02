@@ -149,7 +149,7 @@ def test_kibana_page_embeds_only_the_saved_dashboard(client, origin, port, expec
         "embed": ["true"],
         "hide-filter-bar": ["true"],
         "_a": ["(viewMode:view)"],
-        "_g": ["(refreshInterval:(pause:!f,value:60000),time:(from:now-15m,to:now))"],
+        "_g": ["(refreshInterval:(pause:!f,value:500),time:(from:now-15m,to:now))"],
     }
     assert 'href="/kibana?dashboard=authentication&amp;period=15m" aria-current="true"' in html
     assert "Actualiser" in html and "Ouvrir dans Kibana" not in html
@@ -157,8 +157,9 @@ def test_kibana_page_embeds_only_the_saved_dashboard(client, origin, port, expec
 
 def test_unknown_kibana_period_uses_the_default(client):
     html = client.get("/kibana?period=unknown").get_data(as_text=True)
-    assert 'href="/kibana?dashboard=authentication&amp;period=30d" aria-current="true"' in html
-    assert "now-30d" in html
+    assert 'href="/kibana?dashboard=authentication&amp;period=15m" aria-current="true"' in html
+    assert "now-15m" in html
+    assert "Actualisation auto · 0,5 s" in html
 
 
 def test_kibana_switches_dashboards_and_keeps_the_period(client):

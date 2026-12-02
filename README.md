@@ -43,7 +43,7 @@ The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the brows
 
 1. Start the stack and ingest the demo logs using the Quick start commands above.
 2. Open Kibana at `http://localhost:5601` in the **Default** space. Go to **Stack Management → Saved Objects → Import** and select [`security-dashboards.ndjson`](kibana/exports/security-dashboards.ndjson). For updates, select **Automatically overwrite conflicts** to keep the dashboard links stable.
-3. In SentinelOps, open **Kibana / ELK** and select a dashboard. The default period is **30 jours**. The dashboard refreshes every minute, and **Actualiser** refreshes it on demand.
+3. In SentinelOps, open **Kibana / ELK** and select a dashboard. The default period is the last **15 minutes**, with automatic refresh every **0.5 seconds** so new events appear while the dashboard is open. **Actualiser** still refreshes it on demand. The display updates after Logstash and Elasticsearch ingest each event; this refresh setting cannot guarantee a 0.5-second end-to-end ingestion delay.
 
 The bundle contains five dashboards and their panels using the shared `security-logs-*` data view.
 
