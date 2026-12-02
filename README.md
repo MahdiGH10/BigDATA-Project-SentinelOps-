@@ -68,7 +68,10 @@ Fictional traffic of all five log types, with attacks on demand. Nothing is sent
 ```bash
 make sim SCENARIO=baseline,brute_force,sqli ARGS="--count 2000 --seed 42"   # files + manifest.json in data/sim/
 make sim-stream SCENARIO=baseline,port_scan ARGS="--rate 5 --duration 60"   # live into Logstash
+make sim-stream ARGS="--rate 2 --count 10000"  # one event every 0.5 s, then stop at 10,000
 ```
+
+Press **Ctrl+C** in the stream terminal to stop early. In **Kibana / ELK**, select **15 min** and click **Actualiser** to see the new events.
 Scenarios: `baseline brute_force sqli port_scan forbidden_country sensitive_access admin_abuse volume_spike silence`.
 Upload the files on the Importer page. `manifest.json` says what was planted and which alerts should fire
 (the data itself carries no attack marker). `silence` removes events from files, or from the stream while it runs.
