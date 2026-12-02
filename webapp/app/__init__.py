@@ -12,7 +12,8 @@ def create_app(config: type = Config) -> Flask:
     app.config.from_object(config)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    from .routes import files, health, logs, pages, stats
+    from .routes import docs, files, health, logs, pages, stats
+    app.register_blueprint(docs.bp)
     app.register_blueprint(files.bp)
     app.register_blueprint(health.bp)
     app.register_blueprint(logs.bp)
