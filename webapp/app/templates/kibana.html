@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Espace Kibana{% endblock %}
+{% block body_class %}kibana-shell{% endblock %}
+{% block brand %}<span class="kibana-brand"><span class="kibana-mark" aria-hidden="true">S</span><span>Sentinel<span class="kibana-brand-accent">Ops</span></span></span>{% endblock %}
+{% block crumbs %}<li><span aria-current="page"> / Espace Kibana</span></li>{% endblock %}
+
+{% block content %}
+<section class="kibana-workspace" aria-labelledby="kibana-heading">
+  <div class="kibana-heading">
+    <div>
+      <h1 id="kibana-heading">Espace Kibana</h1>
+      <p>Analyse des échecs de connexion à partir des journaux Elasticsearch.</p>
+    </div>
+    <a class="btn kibana-open" href="{{ dashboard_url }}" target="_blank" rel="noopener">
+      Ouvrir dans Kibana <span aria-hidden="true">↗</span>
+    </a>
+  </div>
+  <p class="kibana-note">La carte affiche les échecs pour lesquels Logstash a trouvé une position GeoIP.</p>
+  <iframe class="kibana-frame" src="{{ embed_url }}" title="Tableau de bord Kibana, sécurité et authentification"></iframe>
+</section>
+{% endblock %}

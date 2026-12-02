@@ -90,7 +90,6 @@ const SO = (() => {
       const open = document.getElementById("sidebar").classList.toggle("hidden") === false;
       toggle.setAttribute("aria-expanded", String(open));
     });
-    document.getElementById("kibana-link").href = `${location.protocol}//${location.hostname}:5601`;
     refreshHealth();
     setInterval(refreshHealth, 30000);
   });

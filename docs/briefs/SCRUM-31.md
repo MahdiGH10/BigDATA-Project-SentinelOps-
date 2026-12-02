@@ -40,10 +40,11 @@ Build both links for the browser-facing hostname using the published `KIBANA_POR
 | Files | Change |
 | --- | --- |
 | `kibana/exports/security-authentication.ndjson` | Saved dashboard, visualizations and data view. |
-| `docker-compose.yml`, `webapp/app/config.py` | Give the web app the published Kibana port. |
+| `docker-compose.yml`, `webapp/app/config.py` | Give the web app the published Kibana port and launch Kibana with the design’s dark theme. |
 | `webapp/app/routes/pages.py`, `webapp/app/templates/kibana.html` | Add the page and main navigation entry. |
 | `webapp/app/templates/base.html`, `webapp/app/static/css/app.css`, `webapp/app/static/js/common.js` | Extend the shared shell for the Kibana theme and remove the superseded external sidebar link. |
 | `webapp/tests/test_pages.py` | Cover navigation, page rendering, and the default and staging dashboard URLs. |
+| `webapp/tests/test_openapi.py` | Scope API coverage to endpoints outside the HTML pages blueprint. |
 | `README.md`, `docs/JOURNAL.md` | Record the import and demo steps and what to explain at the defence. |
 | `docs/screenshots/kibana.jpg`, `docs/screenshots/kibana-mobile.jpg` | Show the live dashboard embedded in the app on desktop and mobile. |
 

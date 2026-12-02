@@ -117,5 +117,22 @@ def test_search_page_has_all_filters_results_detail_and_export(client):
 def test_history_page_and_menu(client):
     html = client.get("/history", headers=BROWSER).get_data(as_text=True)
     assert 'id="history-list"' in html and "js/history.js" in html
-    assert [item["label"] for item in NAV] == ["Vue SOC", "Importer", "Explorer", "Historique"]
+    assert [item["label"] for item in NAV] == ["Vue SOC", "Importer", "Explorer", "Historique", "Kibana / ELK"]
     assert 'href="/search"' in client.get("/", headers=BROWSER).get_data(as_text=True)
+
+
+@pytest.mark.parametrize(("origin", "port", "expected"), [
+    ("http://localhost:8000", 5601, "http://localhost:5601"),
+    ("http://127.0.0.1:8100", 5701, "http://127.0.0.1:5701"),
+    ("http://[::1]:8000", 5601, "http://[::1]:5601"),
+])
+def test_kibana_page_links_to_the_saved_dashboard(client, origin, port, expected):
+    client.application.config["KIBANA_PORT"] = port
+    response = client.get("/kibana", base_url=origin, headers=BROWSER)
+    html = response.get_data(as_text=True)
+    url = f"{expected}/app/dashboards#/view/sentinelops-security-authentication"
+
+    assert response.status_code == 200
+    assert 'href="/kibana"' in html and "Kibana / ELK" in html
+    assert f'href="{url}"' in html and "Ouvrir dans Kibana" in html
+    assert f'src="{url}?embed=true&amp;show-time-filter=true"' in html
