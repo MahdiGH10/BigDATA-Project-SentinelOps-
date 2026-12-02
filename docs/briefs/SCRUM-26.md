@@ -29,9 +29,10 @@ tested Postman collection. The unit tests for the validators and the query build
 8. **Debts from earlier PRs are paid here** (they were deferred only because they would have conflicted): the `docs/JOURNAL.md` entries for SCRUM-19, 21, 23, 24, 25 and 26; the reconciler in
    `compose/staging.yml` and `compose/prod.yml`; the duplicated test fakes (`search_fakes.py`, local fakes in `test_files_api.py`) merged into the shared `tests/fakes.py`.
 
-9. **Readiness no longer depends on the Logstash monitoring API** (amended 2026-12-02, after everything was merged). Logstash 8.15.3's API on port 9600 is nondeterministic at startup: with the same
-   configuration it either answers or accepts connections and never replies, for the whole life of the process, while ingestion keeps working (identical probe runs: 2 of 3 healthy; the main container was broken on
-   5 of its last 6 starts; only the three `file`-input pipelines trigger it; not `discover_interval`, not the data volume, not system limits). Therefore:
+9. **Readiness no longer depends on the Logstash monitoring API** (amended 2026-12-02, after everything was merged). Logstash 8.15.3's API on port 9600 can be
+   **unresponsive for several minutes after startup**: it accepts connections and returns nothing, while ingestion keeps working. Observed on this machine: about 5 and 8 minutes
+   before recovering by itself; one instance was still unresponsive after about 25 minutes, when it was restarted. (A first version of this note said a broken instance never
+   recovers: that was wrong.) Not caused by `discover_interval`, the data volume or system limits. Therefore:
    - the Docker healthcheck of Logstash is a **TCP check of the stream input** (`localhost:5044`), so `docker compose up --wait` (CI) and `docker compose ps` no longer depend on the API;
    - `/health` tries the API first and, if it fails, falls back to the same port: reachable => Logstash `degraded` ("monitoring API unresponsive; stream input accepting connections"), unreachable => `down`;
      it never reports a false `up` (pipelines cannot be verified) nor a false `down` (ingestion works);
