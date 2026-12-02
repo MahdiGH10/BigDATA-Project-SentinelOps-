@@ -55,7 +55,11 @@ def build_request(now: datetime, days: int) -> dict[str, Any]:
     today = datetime.combine(now.astimezone(UTC).date(), time.min, tzinfo=UTC)
     first = today - timedelta(days=days - 1)
     since_today = {"range": {"@timestamp": {"gte": _iso(today)}}}
-    failure = {"term": {"event.outcome": "failure"}}
+    # Outcome figures are *authentication* KPIs: firewall, file and admin events also carry an outcome and must not count.
+    auth = {"term": {"event.category": "authentication"}}
+    failure = {"bool": {"filter": [auth, {"term": {"event.outcome": "failure"}}]}}
+    success = {"bool": {"filter": [auth, {"term": {"event.outcome": "success"}}]}}
+    outcomes = {"terms": {"field": "event.outcome", "size": 10}}
     return {
         "index": current_app.config["INDEX_PATTERN"],
         "size": 0,
@@ -63,7 +67,7 @@ def build_request(now: datetime, days: int) -> dict[str, Any]:
         "aggs": {
             "today": {"filter": since_today},
             "errors": {"filter": {"terms": {"log.level": list(ERROR_LEVELS)}}, "aggs": {"today": {"filter": since_today}}},
-            "outcomes": {"terms": {"field": "event.outcome", "size": 10}},  # all-time, for the success rate
+            "auth": {"filter": auth, "aggs": {"outcomes": outcomes}},  # all-time, for the success rate
             "window": {
                 "filter": {"range": {"@timestamp": {"gte": _iso(first), "lte": _iso(now)}}},
                 "aggs": {
@@ -72,11 +76,11 @@ def build_request(now: datetime, days: int) -> dict[str, Any]:
                                            "min_doc_count": 0,
                                            "extended_bounds": {"min": first.strftime("%Y-%m-%d"),
                                                                "max": today.strftime("%Y-%m-%d")}},
-                        "aggs": {"failures": {"filter": failure}, "successes": {"filter": {"term": {"event.outcome": "success"}}}},
+                        "aggs": {"failures": {"filter": failure}, "successes": {"filter": success}},
                     },
                     "levels": {"terms": {"field": "log.level", "size": TOP_N}},
                     "services": {"terms": {"field": "service.name", "size": SERVICES_N}},
-                    "outcomes": {"terms": {"field": "event.outcome", "size": 10}},
+                    "auth": {"filter": auth, "aggs": {"outcomes": outcomes}},
                     "failing_ips": {"filter": failure, "aggs": {"top": {"terms": {"field": "source.ip", "size": TOP_N}}}},
                     "countries": {"terms": {"field": "source.geo.country_iso_code", "size": TOP_N}},
                 },
@@ -91,11 +95,11 @@ def _counts(buckets: list[Mapping[str, Any]]) -> dict[str, int]:
 
 def _from_es(resp: Mapping[str, Any], now: datetime, days: int) -> dict[str, Any]:
     aggs = resp["aggregations"]
-    all_outcomes = _counts(aggs["outcomes"]["buckets"])
+    all_outcomes = _counts(aggs["auth"]["outcomes"]["buckets"])
     known = all_outcomes.get("success", 0) + all_outcomes.get("failure", 0)
     window = aggs["window"]
-    in_window = _counts(window["outcomes"]["buckets"])
-    unknown = window["doc_count"] - in_window.get("success", 0) - in_window.get("failure", 0)
+    in_window = _counts(window["auth"]["outcomes"]["buckets"])
+    unknown = window["auth"]["doc_count"] - in_window.get("success", 0) - in_window.get("failure", 0)
     first = (now - timedelta(days=days - 1)).astimezone(UTC).date()
     return {
         "kpis": {
@@ -128,7 +132,7 @@ def _uploads() -> tuple[int, dict[str, int]]:
 
 
 def _cache_key(days: int) -> str:
-    return f"cache:stats:v3:days={days}"  # v3: series.by_service and per-day successes added
+    return f"cache:stats:v4:days={days}"  # v4: outcome figures count authentication events only
 
 
 def _cache_get(days: int) -> dict[str, Any] | None:

@@ -1700,7 +1700,7 @@
     },
     "/api/v1/stats": {
       "get": {
-        "description": "Cached for 30 seconds. If only MongoDB is down the file counts are null, with a warning.",
+        "description": "Success rate, successes, failures, outcomes and failing IPs count authentication events only. Cached for 30 seconds. If only MongoDB is down the file counts are null, with a warning.",
         "parameters": [
           {
             "description": "Days covered by the chart series",

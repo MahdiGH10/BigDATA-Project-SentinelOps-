@@ -262,7 +262,8 @@ def _paths(cfg: Mapping[str, Any]) -> dict[str, Any]:
             "400": _bad(f"'days' must be between 1 and {cfg['STATS_MAX_DAYS']}"), "503": es_down,
         }, parameters=[_query("days", _i(minimum=1, maximum=cfg["STATS_MAX_DAYS"], default=cfg["STATS_DEFAULT_DAYS"]),
                               "Days covered by the chart series")],
-            description="Cached for 30 seconds. If only MongoDB is down the file counts are null, with a warning.")},
+            description="Success rate, successes, failures, outcomes and failing IPs count authentication events only. "
+                        "Cached for 30 seconds. If only MongoDB is down the file counts are null, with a warning.")},
     }
 
 
