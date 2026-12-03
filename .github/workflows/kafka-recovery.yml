@@ -1,0 +1,40 @@
+name: Kafka recovery
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/kafka-recovery.yml"
+      - "compose/kafka.yml"
+      - "docker-compose.yml"
+      - "elk/**"
+      - "scripts/check_kafka_recovery.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kafka-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WEB_PORT: "18057"
+      ES_HEAP: 512m
+      LS_HEAP: 384m
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated Kafka pipeline
+        run: |
+          mkdir -p data/staging data/watch/{csv,json,txt}
+          docker compose -p sentinelops-kafka-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml \
+            up --build --wait --wait-timeout 240 logstash logstash-indexer webapp reconciler
+      - name: Verify recovery, replay and CSV upload
+        run: python3 scripts/check_kafka_recovery.py
+      - name: Print pipeline logs on failure
+        if: failure()
+        run: |
+          docker compose -p sentinelops-kafka-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml \
+            logs --tail 100 kafka kafka-init logstash logstash-indexer elasticsearch
