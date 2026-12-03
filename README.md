@@ -98,7 +98,7 @@ mkdir -p data/staging data/watch/{csv,json,txt}
 ES_HEAP=512m LS_HEAP=384m WEB_PORT=18057 docker compose \
   -p sentinelops-kafka-check --env-file .env.example \
   -f docker-compose.yml -f compose/kafka.yml \
-  up --build --wait --wait-timeout 240 logstash logstash-indexer webapp reconciler
+  up -d --build --wait --wait-timeout 240 logstash logstash-indexer webapp reconciler
 
 python3 scripts/check_kafka_recovery.py
 ```
