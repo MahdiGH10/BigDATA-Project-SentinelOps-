@@ -27,6 +27,7 @@ jobs:
       - name: Start isolated Kafka pipeline
         run: |
           mkdir -p data/staging data/watch/{csv,json,txt}
+          sudo chown 1000:1000 data/staging data/watch/{csv,json,txt}
           docker compose -p sentinelops-kafka-check --env-file .env.example \
             -f docker-compose.yml -f compose/kafka.yml \
             up -d --build --wait --wait-timeout 240 logstash logstash-indexer webapp reconciler
@@ -37,4 +38,4 @@ jobs:
         run: |
           docker compose -p sentinelops-kafka-check --env-file .env.example \
             -f docker-compose.yml -f compose/kafka.yml \
-            logs --tail 100 kafka kafka-init logstash logstash-indexer elasticsearch es-init
+            logs --tail 100 kafka kafka-init logstash logstash-indexer elasticsearch es-init webapp reconciler
