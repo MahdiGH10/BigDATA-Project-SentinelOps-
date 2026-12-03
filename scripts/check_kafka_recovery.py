@@ -88,9 +88,14 @@ def main() -> None:
     # This command intentionally stops the scratch indexer and rewinds its group.
     host = f"recovery-{uuid4().hex}"
     now = datetime.now(UTC).isoformat()
-    events = [dict(ts=now, level="INFO", service="auth", host_name=host,
-                   action="login", outcome="success", src_ip="192.0.2.57",
-                   user="synthetic", msg=f"recovery event {number}") for number in range(COUNT)]
+    events = [
+        {
+            "ts": now, "level": "INFO", "service": "auth", "host_name": host,
+            "action": "login", "outcome": "success", "src_ip": "192.0.2.57",
+            "user": "synthetic", "msg": f"recovery event {number}",
+        }
+        for number in range(COUNT)
+    ]
     compose("stop", "logstash-indexer")
     try:
         start = end_offset()
