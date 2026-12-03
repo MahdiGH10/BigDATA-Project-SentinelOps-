@@ -37,4 +37,4 @@ jobs:
         run: |
           docker compose -p sentinelops-kafka-check --env-file .env.example \
             -f docker-compose.yml -f compose/kafka.yml \
-            logs --tail 100 kafka kafka-init logstash logstash-indexer elasticsearch
+            logs --tail 100 kafka kafka-init logstash logstash-indexer elasticsearch es-init
