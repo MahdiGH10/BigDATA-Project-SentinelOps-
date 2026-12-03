@@ -80,3 +80,37 @@ After changing the API: `cd webapp && python -m app.openapi > ../docs/api/openap
 | `docs/ENVIRONMENTS.md`, `docs/GIT_WORKFLOW.md` | environments and branching model |
 
 Only ports 8000 and 5601 are published (localhost). ES security is disabled for local development only.
+
+## Optional Kafka streaming and replay
+
+Add `-f compose/kafka.yml` to the normal Compose arguments to route the four
+normalized Logstash inputs through `security-events.v1`. A separate
+`logstash-indexer` service reads that topic and writes the existing
+`security-logs-*` indices. It uses the event ID generated before Kafka as the
+Elasticsearch document ID so replay updates the same document. The upload
+reconciler still verifies progress from Elasticsearch.
+
+For an isolated recovery demo, run the following from the repository root.
+Keep traffic generators off the scratch project while the check runs.
+
+```bash
+mkdir -p data/staging data/watch/{csv,json,txt}
+ES_HEAP=512m LS_HEAP=384m WEB_PORT=18057 docker compose \
+  -p sentinelops-kafka-check --env-file .env.example \
+  -f docker-compose.yml -f compose/kafka.yml \
+  up -d --build --wait --wait-timeout 240 logstash logstash-indexer webapp reconciler
+
+python3 scripts/check_kafka_recovery.py
+```
+
+The script stops the scratch indexer, sends 1,000 events, waits for Kafka to
+hold them and then starts the indexer. It checks Elasticsearch IDs against
+Kafka and measures restart to search visibility. It rewinds the scratch
+consumer group and confirms Elasticsearch updates those same documents.
+Stop the scratch services with the same Compose prefix and
+`stop` to keep the volumes and offsets for inspection.
+
+The local broker has one partition and one replica. Events are retained for
+up to about 24 hours or 256 MiB per partition, subject to segment cleanup.
+Recovery covers events already accepted by Kafka while data still exists in
+that topic. The simulator's TCP input has no end-to-end acknowledgement.
