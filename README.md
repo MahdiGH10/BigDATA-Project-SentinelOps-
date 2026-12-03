@@ -114,3 +114,31 @@ The local broker has one partition and one replica. Events are retained for
 up to about 24 hours or 256 MiB per partition, subject to segment cleanup.
 Recovery covers events already accepted by Kafka while data still exists in
 that topic. The simulator's TCP input has no end-to-end acknowledgement.
+
+## Optional authentication detection worker
+
+Add `-f compose/detection.yml` after the Kafka overlay. The worker listens to
+`security-events.v1` in its own Kafka consumer group. Five distinct failed
+`login` events for one IP in a fixed UTC window create one simulated incident
+in MongoDB, with the five Elasticsearch event IDs as evidence. Windows default
+to 300 seconds and can be changed with `DETECTION_WINDOW_SECONDS`
+(1–3600). A burst split across two windows can fall below the threshold in both.
+
+The worker retains short-term counting state for 48 hours after each window
+ends and ignores events older than 48 hours. Incidents persist independently.
+The detector commits its Kafka offset after MongoDB acknowledges the writes.
+Replay neither adds evidence twice nor resets an incident's status. The worker
+has no access to firewall controls.
+
+To try the rule in an isolated Kafka and MongoDB project using synthetic
+normalized events, run from the repo root:
+
+```bash
+docker compose -p sentinelops-detection-check --env-file .env.example \
+  -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml \
+  up -d --build --wait --wait-timeout 180 auth-detector
+python3 scripts/check_auth_detection.py
+```
+
+The check deliberately stops the scratch worker and rewinds its consumer
+group twice. Run it without other producers on the scratch project.
