@@ -6,10 +6,9 @@ import signal
 from datetime import UTC, datetime
 
 from confluent_kafka import Consumer, KafkaException
+from detection import RULE, Detection, parse_failure
 from pymongo import MongoClient
 from pymongo.write_concern import WriteConcern
-
-from detection import RULE, Detection, parse_failure
 
 LOG = logging.getLogger("sentinelops.detection")
 
