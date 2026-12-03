@@ -50,7 +50,8 @@ config-all:       ## validate every environment's compose config (used by CI)
 	docker compose --env-file .env.example -f docker-compose.yml -f compose/dev.yml config -q
 	docker compose --env-file env/staging.env.example -f docker-compose.yml -f compose/staging.yml config -q
 	docker compose --env-file env/prod.env.example -f docker-compose.yml -f compose/prod.yml config -q
-	@echo "OK: dev, staging, prod compose configs are valid"
+	docker compose --env-file .env.example -f docker-compose.yml -f compose/kafka.yml config -q
+	@echo "OK: dev, staging, prod and Kafka compose configs are valid"
 
 hooks:
 	git config core.hooksPath .githooks && chmod +x .githooks/*

@@ -1,0 +1,9 @@
+# Reuse the existing inputs and normalizer. Send normalized events to Kafka.
+- pipeline.id: csv
+  path.config: "/usr/share/logstash/{pipeline/01-csv,pipeline/90-normalize,publish}.conf"
+- pipeline.id: json
+  path.config: "/usr/share/logstash/{pipeline/02-json,pipeline/90-normalize,publish}.conf"
+- pipeline.id: txt
+  path.config: "/usr/share/logstash/{pipeline/03-txt,pipeline/90-normalize,publish}.conf"
+- pipeline.id: stream
+  path.config: "/usr/share/logstash/{pipeline/04-stream,pipeline/90-normalize,publish}.conf"
