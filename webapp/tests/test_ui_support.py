@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from fakes import FakeCollection
-from search_fakes import FakeHistory, FakeSearchES, hit
+from fakes import FakeHistory, FakeSearchES, hit
 
 from app import create_app
 from app.config import Config
