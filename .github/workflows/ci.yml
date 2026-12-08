@@ -17,8 +17,7 @@ jobs:
       - name: Lint Python (known pre-existing warnings scoped to two files)
         run: >-
           ruff check webapp scripts
-          --extend-per-file-ignores 'webapp/app/openapi.py:E731'
-          --extend-per-file-ignores 'webapp/tests/test_simulator.py:E402,E731'
+          --config 'lint.per-file-ignores = {"webapp/app/openapi.py" = ["E731"], "webapp/tests/test_simulator.py" = ["E402", "E731"]}'
 
   test:
     runs-on: ubuntu-latest
