@@ -58,10 +58,16 @@ def upload(fmt, rows):
     return receipt["id"], start, filename, content
 
 
-def until(fetch, ready, deadline):
+def until(fetch, ready, deadline, *, warming=False):
     last = None
     while time.monotonic() < deadline:
-        _, last = fetch()
+        try:
+            _, last = fetch()
+        except HTTPError as exc:
+            if not warming or exc.code != 503:
+                raise
+            with exc:
+                last = {"status": "search not ready"}
         if ready(last) and time.monotonic() <= deadline:
             return last
         time.sleep(0.25)
@@ -72,7 +78,7 @@ def until(fetch, ready, deadline):
 def warm_up():
     upload_id, start, _, _ = upload("csv", 1)
     until(lambda: request(f"/api/v1/logs?file_id={upload_id}"),
-          lambda body: body["total"] == 1, start + 120)
+          lambda body: body.get("total") == 1, start + 120, warming=True)
 
 
 @pytest.mark.parametrize("fmt", ["csv", "jsonl", "txt"])
