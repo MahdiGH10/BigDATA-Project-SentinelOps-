@@ -7,6 +7,7 @@ import os
 import re
 import time
 from datetime import UTC, datetime
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -42,6 +43,9 @@ def upload(fmt, rows):
                 f'{ts} WARN timing lab login failure user={row[7]} ip=192.0.2.26 '
                 f'port=443 path=/login msg="{filename}"\n'
             )
+    rejected = int(fmt != "csv")
+    if rejected:
+        output.write("invalid log line\n")
     content = output.getvalue().encode()
     body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
             "Content-Type: application/octet-stream\r\n\r\n").encode()
@@ -49,7 +53,7 @@ def upload(fmt, rows):
                               headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
     start = time.monotonic()
     assert status == 202 and receipt["status"] == "queued"
-    assert receipt["rows_total"] == rows and receipt["rows_invalid"] == 0
+    assert receipt["rows_total"] == rows + rejected and receipt["rows_invalid"] == rejected
     assert re.fullmatch(r"[0-9a-f]{32}", receipt["id"])
     return receipt["id"], start, filename, content
 
@@ -74,16 +78,27 @@ def warm_up():
 @pytest.mark.parametrize("fmt", ["csv", "jsonl", "txt"])
 def test_upload_search_and_metadata(fmt):
     upload_id, start, filename, content = upload(fmt, 100)
+    rejected = int(fmt != "csv")
+    total = 100 + rejected
     result = until(lambda: request(f"/api/v1/logs?file_id={upload_id}"),
-                   lambda body: body["total"] == 100, start + 10)
-    print(f"{fmt}: 100 documents searchable in {time.monotonic() - start:.2f} s")
-    assert result["items"] and all(
-        item["file"]["id"] == upload_id and item["service"]["name"] == "timing"
-        for item in result["items"]
-    )
+                   lambda body: body["total"] == total, start + 10)
+    print(f"{fmt}: {total} documents searchable in {time.monotonic() - start:.2f} s")
+    assert result["items"] and all(item["file"]["id"] == upload_id for item in result["items"])
+    assert any(item.get("service", {}).get("name") == "timing" for item in result["items"])
     metadata = until(lambda: request(f"/api/v1/files/{upload_id}"),
                      lambda body: body["status"] == "indexed", start + 30)
-    assert metadata["rows_indexed"] == 100 and metadata["rows_rejected"] == 0
+    assert metadata["rows_indexed"] == total and metadata["rows_rejected"] == rejected
     assert metadata["original_name"] == filename and metadata["format"] == fmt
     assert metadata["size_bytes"] == len(content)
     assert metadata["sha256"] == hashlib.sha256(content).hexdigest()
+
+def test_reject_csv_with_wrong_header():
+    boundary = uuid4().hex
+    body = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="invalid.csv"\r\n'
+        f"Content-Type: text/csv\r\n\r\nwrong,header\r\n1,2\r\n--{boundary}--\r\n"
+    ).encode()
+    with pytest.raises(HTTPError) as failure:
+        request("/api/v1/files", data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with failure.value as response:
+        assert response.status == 400 and "CSV header" in json.load(response)["detail"]

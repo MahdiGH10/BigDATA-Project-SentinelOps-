@@ -17,3 +17,10 @@ One entry per story: what was built, why, what I must be able to explain.
   per `file.id`: csv 2011 (header excluded), jsonl 2012, txt 2012; malformed lines kept and tagged.
 - Explain: why strict mapping makes upstream additions fatal, and why upload status must come from ES counts per
   `file.id` (SCRUM-23) rather than from "file moved".
+
+## S2 backend verification (SCRUM-21/23/24/25/26)
+- SCRUM-21 validates file shape and stages uploads before handing them to Logstash.
+- SCRUM-23 takes Elasticsearch counts per file ID and publishes them as upload status.
+- SCRUM-24 exposes bounded search, filters and CSV export. SCRUM-25 reports SOC totals and dependency health.
+- SCRUM-26 measures three formats from API acceptance to search visibility, with the stack warmed up first.
+- The [S2 controls review](S2-backend-controls.md) records the local deployment boundary and the retention and replay policy.

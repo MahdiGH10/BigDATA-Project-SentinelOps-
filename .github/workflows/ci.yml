@@ -6,6 +6,16 @@ on:
     branches: [main, staging, develop]
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.11.13
+      - run: ruff check webapp scripts
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -13,8 +23,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r webapp/requirements.txt -r scripts/requirements.txt
-      - run: cd webapp && pytest -q
+      - run: pip install -r webapp/requirements-dev.txt -r scripts/requirements.txt
+      - run: cd webapp && pytest -q --cov=app --cov-fail-under=85 --cov-report=term-missing --cov-report=html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-html
+          path: webapp/htmlcov
 
   compose:
     runs-on: ubuntu-latest
@@ -46,6 +60,8 @@ jobs:
           "${dc[@]}" up -d --build --wait --wait-timeout 240 logstash webapp reconciler
       - name: Verify all three file formats within 10 seconds
         run: INTEGRATION_BASE_URL=http://localhost:18026 python -m pytest -qs webapp/tests/integration
+      - name: Run the Postman collection with Newman
+        run: npx --yes newman@6.2.1 run docs/api/sentinelops.postman_collection.json --environment docs/api/sentinelops.local.postman_environment.json --env-var base_url=http://localhost:18026 --working-dir docs/api --no-insecure-file-read
       - name: Show service logs on failure
         if: failure()
         run: docker compose -p sentinelops-upload-timing --env-file .env.example logs --tail 60
