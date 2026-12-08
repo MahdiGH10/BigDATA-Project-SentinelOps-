@@ -116,3 +116,59 @@ class FakeES:
             for i in ids if self.counts.get(i, (0, 0))[0] > 0
         ]
         return {"aggregations": {"by_file": {"buckets": buckets}}}
+
+def hit(i: int, **src) -> dict:
+    source = {"@timestamp": f"2026-11-21T23:{i % 60:02d}:00.000Z", "log": {"level": "INFO"}, "service": {"name": "ssh"},
+              "host": {"name": "web-01"}, "user": {"name": "alice"}, "source": {"ip": "10.0.0.1"},
+              "event": {"action": "login", "outcome": "success", "id": f"evt-{i}"}, "url": {"path": "/ssh"},
+              "message": f"message {i}", "file": {"id": "a" * 32}}
+    source.update(src)
+    return {"_id": f"log{i:010d}", "_source": source}
+
+
+class FakeSearchES:
+    def __init__(self):
+        self.hits: list[dict] = []
+        self.total: int | None = None
+        self.calls: list[dict] = []
+        self.timeouts: list[float | None] = []
+        self.down = False
+
+    def options(self, **kw):
+        self.timeouts.append(kw.get("request_timeout"))
+        return self
+
+    def search(self, **kw):
+        self.calls.append(kw)
+        if self.down:
+            raise EsConnectionError("es down")
+        query = kw["query"]
+        if "ids" in query:
+            wanted = set(query["ids"]["values"])
+            found = [h for h in self.hits if h["_id"] in wanted]
+            return {"took": 1, "hits": {"total": {"value": len(found), "relation": "eq"}, "hits": found}}
+        start = kw.get("from_", 0)
+        page = self.hits[start:start + kw["size"]]
+        total = len(self.hits) if self.total is None else self.total
+        return {"took": 7, "hits": {"total": {"value": total, "relation": "eq"}, "hits": page}}
+
+
+class FakeHistory:
+    def __init__(self):
+        self.docs: list[dict] = []
+        self.down = False
+
+    def _check(self):
+        if self.down:
+            raise PyMongoError("mongo down")
+
+    def create_index(self, *_a, **_k):
+        self._check()
+
+    def insert_one(self, doc):
+        self._check()
+        self.docs.append(dict(doc))
+
+    def find(self, _query):
+        self._check()
+        return FakeCursor(self.docs)

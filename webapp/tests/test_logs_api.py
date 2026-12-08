@@ -5,7 +5,7 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from search_fakes import FakeHistory, FakeSearchES, hit
+from fakes import FakeHistory, FakeSearchES, hit
 
 from app import create_app
 from app.config import Config
