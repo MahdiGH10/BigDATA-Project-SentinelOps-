@@ -10,6 +10,7 @@ services:
   kibana:        { logging: *logging, deploy: { resources: { limits: { memory: 1g } } } }
   mongodb:       { logging: *logging, deploy: { resources: { limits: { memory: 512m } } } }
   redis:         { logging: *logging, deploy: { resources: { limits: { memory: 256m } } } }
+  reconciler:    { logging: *logging, deploy: { resources: { limits: { memory: 256m } } } }
   webapp:
     logging: *logging
     deploy: { resources: { limits: { memory: 512m } } }

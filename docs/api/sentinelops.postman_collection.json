@@ -1,0 +1,273 @@
+{
+  "info": {
+    "name": "SentinelOps API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Dependencies",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect([\"healthy\", \"degraded\"].includes(pm.response.json().status)).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Files",
+      "item": [
+        {
+          "name": "Validate",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/files/validate",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "fixtures/sample.csv"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect(pm.response.json().rows_total === 10).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/v1/files",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "fixtures/sample.csv"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"Response contract\", () => pm.expect(/^[a-f0-9]{32}$/.test(pm.response.json().id)).to.equal(true));",
+                  "pm.collectionVariables.set(\"file_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get upload",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/files/{{file_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect(pm.response.json().file_id === pm.collectionVariables.get(\"file_id\")).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List uploads",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/files"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect(Array.isArray(pm.response.json().items)).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Logs",
+      "item": [
+        {
+          "name": "Search",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/logs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect(Array.isArray(pm.response.json().items)).to.equal(true));",
+                  "const first = pm.response.json().items[0]; if (first) pm.collectionVariables.set(\"log_id\", first.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter by upload",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/logs?file_id={{file_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect(Array.isArray(pm.response.json().items)).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log detail",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/logs/{{log_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect(pm.response.json().id === pm.collectionVariables.get(\"log_id\")).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Export",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/logs/export?file_id={{file_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect(pm.response.headers.get(\"Content-Type\").includes(\"text/csv\")).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Stats",
+      "item": [
+        {
+          "name": "Overview",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Search history",
+      "item": [
+        {
+          "name": "History",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/search-history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Response contract\", () => pm.expect(Array.isArray(pm.response.json().items)).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "file_id",
+      "value": ""
+    },
+    {
+      "key": "log_id",
+      "value": ""
+    }
+  ]
+}
