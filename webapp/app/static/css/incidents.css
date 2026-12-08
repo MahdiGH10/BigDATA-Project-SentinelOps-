@@ -1,0 +1,29 @@
+body:has(.incident-workspace) { background: #0a0e13; color: #ecf2f5; }
+body:has(.incident-workspace) > header { background: #0c1117; border-bottom: 1px solid #25303b; }
+body:has(.incident-workspace) #sidebar { background: #0e131a; border-right: 1px solid #25303b; }
+body:has(.incident-workspace) > footer { background: #0c1117; border-color: #25303b; color: #a6b8c4; }
+.incident-workspace { display: grid; gap: 1rem; color: #ecf2f5; }
+.incident-workspace h1 { font-size: 1.9rem; font-weight: 700; line-height: 1.2; }
+.incident-workspace h2 { font-size: 1rem; font-weight: 700; }
+.incident-workspace a { color: #8bc8dd; text-decoration: underline; text-underline-offset: 0.2em; }
+.incident-workspace a:focus-visible { outline: 2px solid #8bc8dd; outline-offset: 3px; }
+.incident-muted, .incident-workspace dt, .incident-panel span { color: #a6b8c4; font-size: 0.85rem; }
+.incident-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.incident-panel { background: #121920; border: 1px solid #25303b; border-radius: 0.4rem; padding: 1rem; min-width: 0; }
+.incident-panel strong { display: block; font-size: 1.75rem; margin-top: 0.25rem; }
+.incident-detail-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; }
+.incident-detail-grid .incident-table-panel { grid-column: 1 / -1; }
+.incident-context dl { margin-top: 1rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.incident-workspace dd { overflow-wrap: anywhere; font-weight: 600; }
+.incident-timeline p, .incident-banner p { margin-top: 0.5rem; }
+.incident-table-panel { padding: 0; }
+.incident-table-panel h2, .incident-footnote { padding: 0.75rem 1rem; }
+.incident-table-wrap { overflow-x: auto; }
+.incident-workspace table { width: 100%; border-collapse: collapse; text-align: left; }
+.incident-workspace th, .incident-workspace td { padding: 0.75rem; border-top: 1px solid #25303b; }
+.incident-workspace th { color: #a6b8c4; background: #151e27; font-size: 0.78rem; text-transform: uppercase; }
+.incident-workspace tr:nth-child(even) { background: #151e27; }
+.incident-evidence-id { overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+    .incident-cards, .incident-detail-grid { grid-template-columns: 1fr; }
+}

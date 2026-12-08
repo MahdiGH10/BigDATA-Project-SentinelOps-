@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Incidents{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/incidents.css') }}">{% endblock %}
+{% block crumbs %}<li>/</li><li aria-current="page">Incidents</li>{% endblock %}
+{% block content %}
+<div class="incident-workspace">
+  <h1>Gestion des incidents</h1>
+  <p class="incident-muted">Consulter les alertes et les événements associés.</p>
+  {% if unavailable %}
+    <p class="incident-panel" role="alert">Le service des incidents est indisponible. Réessayez dans un instant.</p>
+  {% else %}
+    <div class="incident-cards">
+      <div class="incident-panel"><span>Incidents ouverts</span><strong>{{ open_count }}</strong></div>
+      <div class="incident-panel"><span>Priorité élevée</span><strong>{{ high_count }}</strong></div>
+      <div class="incident-panel"><span>Incidents affichés</span><strong>{{ incidents | length }}</strong></div>
+    </div>
+    <section class="incident-panel incident-table-panel" aria-labelledby="queue-heading">
+      <h2 id="queue-heading">File d’investigation</h2>
+      <div class="incident-table-wrap">
+        <table>
+          <thead><tr><th scope="col">Incident</th><th scope="col">Gravité</th><th scope="col">IP source</th><th scope="col">État</th></tr></thead>
+          <tbody>
+          {% for item in incidents %}
+            <tr>
+              <td><a href="{{ url_for('pages.investigation', incident_id=item['_id']) }}">{{ 'Tentatives de connexion répétées' if item.rule == 'failed-logins-per-ip' else item.rule }}</a>{% if item.simulated %} <span class="incident-muted">Simulé</span>{% endif %}</td>
+              <td>{{ {'low': 'Faible', 'medium': 'Moyenne', 'high': 'Élevée', 'critical': 'Critique'}.get(item.severity, item.severity) }}</td>
+              <td>{{ item.source_ip }}</td>
+              <td>{{ 'À qualifier' if item.status == 'open' else item.status }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4">Aucun incident enregistré.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="incident-muted incident-footnote">Jusqu’à 50 incidents, du plus récent au plus ancien.</p>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
