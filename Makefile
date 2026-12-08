@@ -31,6 +31,15 @@ logs:             ## make logs s=logstash
 test:
 	cd webapp && python -m pytest -q
 
+.PHONY: test-integration test-cov
+INTEGRATION_BASE_URL ?= http://localhost:8000
+
+test-integration:
+	cd webapp && INTEGRATION_BASE_URL=$(INTEGRATION_BASE_URL) python -m pytest -qs tests/integration
+
+test-cov:
+	cd webapp && python -m pytest -q --cov=app --cov-fail-under=85 --cov-report=term-missing --cov-report=html
+
 seed:             ## regenerate synthetic samples
 	python3 scripts/gen_logs.py --out data/samples --n 2000
 
