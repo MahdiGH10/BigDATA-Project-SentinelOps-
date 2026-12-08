@@ -1,0 +1,89 @@
+"""Measure upload-to-search timing through the public API on an opt-in stack."""
+import csv
+import hashlib
+import io
+import json
+import os
+import re
+import time
+from datetime import UTC, datetime
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+import pytest
+
+BASE = os.getenv("INTEGRATION_BASE_URL")
+pytestmark = pytest.mark.skipif(not BASE, reason="Set INTEGRATION_BASE_URL to run against a scratch stack")
+FIELDS = "ts level service host_name action outcome src_ip user dst_port url_path msg".split()
+
+
+def request(path, *, data=None, headers=None):
+    with urlopen(Request(f"{BASE}{path}", data=data, headers=headers or {}), timeout=5) as response:
+        return response.status, json.load(response)
+
+
+def upload(fmt, rows):
+    boundary = uuid4().hex
+    filename = f"timing-{boundary}.{fmt}"
+    ts = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    records = [[ts, "WARN", "timing", "lab", "login", "failure", "192.0.2.26",
+                f"user{i}", "443", "/login", filename] for i in range(rows)]
+    output = io.StringIO()
+    if fmt == "csv":
+        writer = csv.writer(output)
+        writer.writerow(FIELDS)
+        writer.writerows(records)
+    elif fmt == "jsonl":
+        for record in records:
+            output.write(json.dumps(dict(zip(FIELDS, record, strict=True))) + "\n")
+    else:
+        for row in records:
+            output.write(
+                f'{ts} WARN timing lab login failure user={row[7]} ip=192.0.2.26 '
+                f'port=443 path=/login msg="{filename}"\n'
+            )
+    content = output.getvalue().encode()
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n").encode()
+    status, receipt = request("/api/v1/files", data=body + content + f"\r\n--{boundary}--\r\n".encode(),
+                              headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    start = time.monotonic()
+    assert status == 202 and receipt["status"] == "queued"
+    assert receipt["rows_total"] == rows and receipt["rows_invalid"] == 0
+    assert re.fullmatch(r"[0-9a-f]{32}", receipt["id"])
+    return receipt["id"], start, filename, content
+
+
+def until(fetch, ready, deadline):
+    last = None
+    while time.monotonic() < deadline:
+        _, last = fetch()
+        if ready(last) and time.monotonic() <= deadline:
+            return last
+        time.sleep(0.25)
+    pytest.fail(f"Deadline exceeded; last total/status: {(last or {}).get('total', (last or {}).get('status'))}")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def warm_up():
+    upload_id, start, _, _ = upload("csv", 1)
+    until(lambda: request(f"/api/v1/logs?file_id={upload_id}"),
+          lambda body: body["total"] == 1, start + 120)
+
+
+@pytest.mark.parametrize("fmt", ["csv", "jsonl", "txt"])
+def test_upload_search_and_metadata(fmt):
+    upload_id, start, filename, content = upload(fmt, 100)
+    result = until(lambda: request(f"/api/v1/logs?file_id={upload_id}"),
+                   lambda body: body["total"] == 100, start + 10)
+    print(f"{fmt}: 100 documents searchable in {time.monotonic() - start:.2f} s")
+    assert result["items"] and all(
+        item["file"]["id"] == upload_id and item["service"]["name"] == "timing"
+        for item in result["items"]
+    )
+    metadata = until(lambda: request(f"/api/v1/files/{upload_id}"),
+                     lambda body: body["status"] == "indexed", start + 30)
+    assert metadata["rows_indexed"] == 100 and metadata["rows_rejected"] == 0
+    assert metadata["original_name"] == filename and metadata["format"] == fmt
+    assert metadata["size_bytes"] == len(content)
+    assert metadata["sha256"] == hashlib.sha256(content).hexdigest()
