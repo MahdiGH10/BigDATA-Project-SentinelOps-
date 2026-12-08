@@ -64,7 +64,8 @@ jobs:
       - name: Verify all three file formats within 10 seconds
         run: INTEGRATION_BASE_URL=http://localhost:18026 python -m pytest -qs webapp/tests/integration
       - name: Run the Postman collection with Newman
-        run: npx --yes newman@6.2.1 run docs/api/sentinelops.postman_collection.json --environment docs/api/sentinelops.local.postman_environment.json --env-var base_url=http://localhost:18026 --working-dir docs/api --no-insecure-file-read
+        working-directory: docs/api
+        run: npx --yes newman@6.2.1 run sentinelops.postman_collection.json --environment sentinelops.local.postman_environment.json --env-var base_url=http://localhost:18026 --no-insecure-file-read
       - name: Show service logs on failure
         if: failure()
         run: docker compose -p sentinelops-upload-timing --env-file .env.example logs --tail 60

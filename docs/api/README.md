@@ -8,9 +8,10 @@ precondition with its upload timing test.
 From the repository root:
 
 ```sh
-npx --yes newman@6.2.1 run docs/api/sentinelops.postman_collection.json \
-  --environment docs/api/sentinelops.local.postman_environment.json \
-  --working-dir docs/api --no-insecure-file-read
+cd docs/api
+npx --yes newman@6.2.1 run sentinelops.postman_collection.json \
+  --environment sentinelops.local.postman_environment.json \
+  --no-insecure-file-read
 ```
 
 The collection creates a test upload and records a search. Use synthetic data
