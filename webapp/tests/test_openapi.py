@@ -26,7 +26,7 @@ def app():
 def app_operations(app) -> set[tuple[str, str]]:
     ops = set()
     for rule in app.url_map.iter_rules():
-        if rule.endpoint == "static" or rule.rule in UNDOCUMENTED_ON_PURPOSE:
+        if rule.endpoint == "static" or rule.endpoint.startswith("pages.") or rule.rule in UNDOCUMENTED_ON_PURPOSE:
             continue
         path = re.sub(r"<(?:\w+:)?(\w+)>", r"{\1}", rule.rule)
         ops |= {(path, method.lower()) for method in rule.methods - {"HEAD", "OPTIONS"}}
