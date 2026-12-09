@@ -45,7 +45,8 @@ services:
       kafka-init: { condition: service_completed_successfully }
     volumes:
       - ./elk/logstash/kafka/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
-      - ./elk/logstash/kafka:/usr/share/logstash/kafka:ro
+      - ./elk/logstash/kafka/raw-input.conf:/usr/share/logstash/kafka-input.conf:ro
+      - ./elk/logstash/kafka/raw-identity.conf:/usr/share/logstash/raw-identity.conf:ro
       - ./elk/logstash/kafka/publish.conf:/usr/share/logstash/publish.conf:ro
 
   logstash-indexer:
