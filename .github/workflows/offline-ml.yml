@@ -1,0 +1,23 @@
+name: Offline ML benchmark
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "scripts/evaluate_auth_ml.py"
+      - "scripts/requirements*.txt"
+      - "scripts/simulator/**"
+      - ".github/workflows/offline-ml.yml"
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r scripts/requirements-ml.txt
+      - shell: bash
+        run: python scripts/evaluate_auth_ml.py | tee -a "$GITHUB_STEP_SUMMARY"
