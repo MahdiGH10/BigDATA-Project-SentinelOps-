@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/kafka-recovery.yml"
       - "compose/kafka.yml"
+      - "compose/ml-shadow.yml"
+      - "ml/**"
       - "docker-compose.yml"
       - "elk/**"
       - "scripts/check_kafka_recovery.py"
