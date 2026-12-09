@@ -11,6 +11,7 @@ import pytest
 from app import create_app
 from app.routes import pages
 from app.routes.pages import NAV
+from fakes import FakeCollection
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
@@ -19,6 +20,7 @@ BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(pages, "urlopen", lambda url, *, timeout: nullcontext())
+    monkeypatch.setattr(pages, "mongo", lambda: {"incidents": FakeCollection()})
     app = create_app()
     app.config["TESTING"] = True
     return app.test_client()
@@ -126,7 +128,7 @@ def test_search_page_has_all_filters_results_detail_and_export(client):
 def test_history_page_and_menu(client):
     html = client.get("/history", headers=BROWSER).get_data(as_text=True)
     assert 'id="history-list"' in html and "js/history.js" in html
-    assert [item["label"] for item in NAV] == ["Vue SOC", "Importer", "Explorer", "Historique", "Kibana / ELK"]
+    assert [item["label"] for item in NAV] == ["Vue SOC", "Incidents", "Importer", "Explorer", "Historique", "Kibana / ELK"]
     assert 'href="/search"' in client.get("/", headers=BROWSER).get_data(as_text=True)
 
 
@@ -184,3 +186,38 @@ def test_kibana_page_explains_why_a_dashboard_cannot_load(client, monkeypatch, e
     html = response.get_data(as_text=True)
     assert response.status_code == 200
     assert message in html and '<iframe' not in html
+
+
+def test_incident_inbox_and_evidence(client, monkeypatch):
+    from types import SimpleNamespace
+
+    incident_id = "failed-logins-per-ip:300:1796745600:192.0.2.41"
+    record = {
+        "_id": incident_id, "rule": "failed-logins-per-ip", "status": "open",
+        "severity": "medium", "source_ip": "192.0.2.41", "simulated": True,
+        "event_ids": ["known-log", "pending-log"], "created_at": "2026-12-08 13:00",
+    }
+    collection = FakeCollection()
+    collection.insert_one(record)
+    monkeypatch.setattr(pages, "mongo", lambda: {"incidents": collection})
+
+    def search(**params):
+        assert params["query"] == {"ids": {"values": ["known-log", "pending-log"]}}
+        return {"hits": {"hits": [{"_id": "known-log", "_source": {
+            "@timestamp": "2026-12-08T13:00:00Z", "message": "<script>alert(1)</script>",
+        }}]}}
+
+    monkeypatch.setattr(pages, "es", lambda: SimpleNamespace(search=search))
+    inbox = client.get("/incidents", headers=BROWSER)
+    assert inbox.status_code == 200
+    assert f"/incidents/{incident_id}" in inbox.get_data(as_text=True)
+    detail = client.get(f"/incidents/{incident_id}", headers=BROWSER)
+    html = detail.get_data(as_text=True)
+    assert detail.status_code == 200
+    assert "/api/v1/logs/known-log" in html and "pending-log" in html
+    assert "<script>alert(1)" not in html and "&lt;script&gt;" in html
+    assert client.get("/incidents/unknown", headers=BROWSER).status_code == 404
+
+
+def test_incidents_empty(client):
+    assert "Aucun incident enregistré" in client.get("/incidents", headers=BROWSER).get_data(as_text=True)
