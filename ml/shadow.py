@@ -53,6 +53,7 @@ def score_recent(es, scores, model, threshold, now: datetime) -> int:
     grouped = features_by_window(events)
     if not grouped:
         return 0
+    threshold = float(threshold)
     values = model.score_samples(list(grouped.values()))
     updates = []
     for ((start, ip), features), value in zip(grouped.items(), values, strict=True):
@@ -61,7 +62,7 @@ def score_recent(es, scores, model, threshold, now: datetime) -> int:
             {"_id": f"{MODEL_VERSION}:{int(start.timestamp())}:{ip}"},
             {"$set": {"model_version": MODEL_VERSION, "source_ip": ip, "window_start": start,
                       "window_end": start + timedelta(seconds=WINDOW), "features": features,
-                      "score": score, "threshold": float(threshold), "flagged": score < threshold,
+                      "score": score, "threshold": threshold, "flagged": score < threshold,
                       "expires_at": start + SCORE_TTL},
              "$setOnInsert": {"first_scored_at": now}},
             upsert=True,
