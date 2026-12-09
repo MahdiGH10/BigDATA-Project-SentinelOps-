@@ -81,6 +81,9 @@ Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · Ope
 
 | Endpoint | What it does |
 |---|---|
+| `GET /api/v1/auth/session` | Who is signed in, plus the CSRF token to send on writes |
+| `POST /api/v1/auth/login` | Sign in (JSON `username`, `password`); sets the session cookie |
+| `POST /api/v1/auth/logout` | Sign out |
 | `POST /api/v1/files/validate` | Check a log file and preview 10 rows; stores nothing |
 | `POST /api/v1/files` | Upload CSV / JSONL / TXT; Logstash ingests it (202 + id) |
 | `GET /api/v1/files` | Uploads, newest first (`page`, `page_size`, `status`) |
@@ -92,8 +95,29 @@ Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · Ope
 | `GET /api/v1/stats` | Overview KPIs and chart series (`days`) |
 | `GET /health` | Elasticsearch, MongoDB, Redis and Logstash status with latency |
 
-Errors are JSON `{error, detail}`. There is **no authentication or rate limiting yet** (SCRUM-32 / SCRUM-33); only run this locally.
+Errors are JSON `{error, detail}`. Everything except `/health`, the documentation and the sign-in calls needs a session (401 without
+one, 403 when the role lacks the permission or the CSRF token is missing). There is **no rate limiting yet** (SCRUM-33).
 After changing the API: `cd webapp && python -m app.openapi > ../docs/api/openapi.json`.
+
+## Accounts and roles
+There is no sign-up. An operator creates accounts; the password is typed at a hidden prompt (or piped with `--password-stdin`), never
+passed as an argument:
+
+```sh
+docker compose exec webapp flask --app app:create_app users create --username alice --role admin
+docker compose exec webapp flask --app app:create_app users --help     # set-password, set-role, deactivate, activate, list
+```
+
+| Role | Can |
+|---|---|
+| `admin` | Everything an analyst can, plus manage alert rules |
+| `analyst` | Search and export logs, import files, read stats and Kibana, work incidents; reads alert rules |
+| `auditor` | Read and export logs, read stats, uploads, incidents and Kibana; changes nothing |
+
+Search history is private: each user sees only their own. Sessions last 8 hours; deactivating an account or changing its role applies on
+its next request. Set `SESSION_COOKIE_SECURE=1` once the app is served over HTTPS. Outside `APP_ENV=dev` the app refuses to start with
+a placeholder or short `FLASK_SECRET_KEY`. Kibana on port 5601 and the data services are **not** behind this sign-in (they stay on the
+local network); the full policy is in [`docs/briefs/SCRUM-32.md`](docs/briefs/SCRUM-32.md).
 
 ## Repo
 | Path | What |

@@ -31,7 +31,8 @@ def test_logs_warning_but_boots_when_a_dependency_is_down(monkeypatch, caplog):
     rec = [r for r in caplog.records if r.name == "app.startup"]
     assert rec[0].levelno == logging.WARNING
     assert "unreachable: mongodb, redis" in rec[0].getMessage()
-    assert app.test_client().get("/").status_code == 200
+    # the app still answers; the page now needs a session, so an anonymous API-style request gets a 401
+    assert app.test_client().get("/").status_code == 401
 
 
 def test_skipped_when_disabled(monkeypatch, caplog):
