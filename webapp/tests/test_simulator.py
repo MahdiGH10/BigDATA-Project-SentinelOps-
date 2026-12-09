@@ -116,7 +116,8 @@ def test_bad_arguments_fail_cleanly(argv, tmp_path):
     assert main([*argv, "--out", str(tmp_path / "x")]) == 2
 
 
-def test_stream_sends_json_lines_over_tcp():
+@pytest.mark.parametrize("count", [None, 1, 3])
+def test_stream_sends_json_lines_over_tcp(count):
     received = bytearray()
     server = socket.socket()
     server.bind(("127.0.0.1", 0))
@@ -130,9 +131,13 @@ def test_stream_sends_json_lines_over_tcp():
 
     thread = threading.Thread(target=accept)
     thread.start()
-    sent = stream.run("127.0.0.1", server.getsockname()[1], ["baseline", "forbidden_country"], 20, 1.0, 5)
+    sent = stream.run("127.0.0.1", server.getsockname()[1], ["baseline", "forbidden_country"], 20, 1.0, 5, count=count)
     thread.join(5)
     server.close()
     lines = [json.loads(line) for line in received.decode().splitlines()]
-    assert len(lines) == sent and 10 <= sent <= 30
+    assert len(lines) == sent
+    if count is None:
+        assert 10 <= sent <= 30
+    else:
+        assert sent == count
     assert any(line["msg"] == "VPN login successful" for line in lines)

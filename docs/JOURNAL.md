@@ -24,3 +24,11 @@ One entry per story: what was built, why, what I must be able to explain.
 - SCRUM-24 exposes bounded search, filters and CSV export. SCRUM-25 reports SOC totals and dependency health.
 - SCRUM-26 measures three formats from API acceptance to search visibility, with the stack warmed up first.
 - The [S2 controls review](S2-backend-controls.md) records the local deployment boundary and the retention and replay policy.
+
+## 2026-12-02 · SCRUM-31 Kibana security dashboard
+
+- The Figma layout puts the failure timeline and IP ranking side by side, with the GeoIP map below. SentinelOps displays the saved dashboard panels and provides its own period and refresh controls.
+- The three panels read the same Elasticsearch log data. The timeline shows spikes, the ranking identifies recurring source IPs, and the map shows the approximate locations that Logstash GeoIP resolved.
+- Verification with the demo data found 3,708 failed logins in the timeline, of which 2,556 had GeoIP coordinates. The ten IP counts matched Elasticsearch.
+- Explain how the time picker changes the same period across all panels and how a single NDJSON file restores the dashboard, its panels and the data view.
+- The dashboard selector now also covers intrusion attempts, sensitive-resource access, firewall and IDS, and compliance audit. The embedded views always open in Kibana viewing mode.

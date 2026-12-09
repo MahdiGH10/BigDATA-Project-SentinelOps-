@@ -29,6 +29,7 @@ make seed && make ingest-sample && make count
 | **Importer** `/upload` | glisser-déposer CSV / JSONL / TXT, aperçu de 10 lignes, progression, statut réel, historique des fichiers |
 | **Explorer** `/search` | recherche libre, niveau, service, dates ; 50 par page, détail d'un événement, export CSV |
 | **Historique** `/history` | les recherches enregistrées, à relancer |
+| **Kibana / ELK** `/kibana` | tableau de bord des échecs de connexion, avec période et actualisation réglables |
 
 ![Vue SOC](docs/screenshots/vue-soc.jpg)
 ![Importer](docs/screenshots/importer.jpg)
@@ -38,12 +39,39 @@ make seed && make ingest-sample && make count
 Searches default to the last 30 days (90 at most): run `make seed` and upload fresh samples shortly before a demo.
 The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the browser needs internet access. No login yet.
 
+## Kibana security dashboards
+
+1. Start the stack and ingest the demo logs using the Quick start commands above.
+2. Open Kibana at `http://localhost:5601` in the **Default** space. Go to **Stack Management → Saved Objects → Import** and select [`security-dashboards.ndjson`](kibana/exports/security-dashboards.ndjson). For updates, select **Automatically overwrite conflicts** to keep the dashboard links stable.
+3. In SentinelOps, open **Kibana / ELK** and select a dashboard. The default period is the last **15 minutes**, with automatic refresh every **0.5 seconds** so new events appear while the dashboard is open. **Actualiser** still refreshes it on demand. The display updates after Logstash and Elasticsearch ingest each event; this refresh setting cannot guarantee a 0.5-second end-to-end ingestion delay.
+
+The bundle contains five dashboards and their panels using the shared `security-logs-*` data view.
+
+To see all five dashboards respond to an upload, import [`soc-demo.csv`](data/examples/soc-demo.csv) from **Importer**. The file contains 317 synthetic events dated December 2, 2026. Wait for **Indexé** and **317 / 317**, then open **Kibana / ELK**, select a period covering the sample, and click **Actualiser**. The authentication ranking gains 155 failures from `192.0.2.181`.
+
+Importer shows the file format and the confirmed Elasticsearch count as ingestion progresses. MongoDB stores the upload metadata and status in `uploads`. Supported formats are CSV, JSON Lines and TXT.
+
+| Dashboard | What to look for |
+|---|---|
+| Authentification | Successful and failed authentication over time, recurring source IPs, and failures with real GeoIP coordinates |
+| Intrusions | Detection volume, types such as SQL injection attempts, and source IPs with login failures to investigate |
+| Accès sensibles | File and database access, frequently accessed paths, and accounts that accessed confidential paths in the demo |
+| Pare-feu et IDS | Allowed and denied connections, IDS alerts, and destination ports associated with those refusals or alerts |
+| Audit | Configuration and account changes, types of administrative action, and which accounts performed them |
+
+The GeoIP map uses Elastic Maps Service for its basemap and requires WebGL.
+
+[Desktop screenshot](docs/screenshots/kibana.jpg) · [Mobile screenshot](docs/screenshots/kibana-mobile.jpg)
+
 ## Simulator (Scenario C)
 Fictional traffic of all five log types, with attacks on demand. Nothing is sent to any real machine.
 ```bash
 make sim SCENARIO=baseline,brute_force,sqli ARGS="--count 2000 --seed 42"   # files + manifest.json in data/sim/
 make sim-stream SCENARIO=baseline,port_scan ARGS="--rate 5 --duration 60"   # live into Logstash
+make sim-stream ARGS="--rate 2 --count 10000"  # one event every 0.5 s, then stop at 10,000
 ```
+
+Press **Ctrl+C** in the stream terminal to stop early. In **Kibana / ELK**, select **15 min** and click **Actualiser** to see the new events.
 Scenarios: `baseline brute_force sqli port_scan forbidden_country sensitive_access admin_abuse volume_spike silence`.
 Upload the files on the Importer page. `manifest.json` says what was planted and which alerts should fire
 (the data itself carries no attack marker). `silence` removes events from files, or from the stream while it runs.
@@ -73,6 +101,7 @@ After changing the API: `cd webapp && python -m app.openapi > ../docs/api/openap
 | `docker-compose.yml` | ES, Kibana, Logstash, MongoDB, Redis, webapp (+ worker, mailpit, generator later) |
 | `elk/elasticsearch/security-logs-template.json` | strict ECS-style mapping |
 | `elk/logstash/pipeline/` | `01-csv` `02-json` `03-txt` `04-stream` + shared `90-normalize` `99-output` |
+| `kibana/exports/` | Importable Kibana security dashboards and their dependencies |
 | `webapp/` | Flask app + tests |
 | `scripts/gen_logs.py` | synthetic auth logs with brute-force / foreign-login / SQLi scenarios |
 | `compose/`, `env/` | dev / staging / prod overrides and env examples (`make up ENV=staging`) |
