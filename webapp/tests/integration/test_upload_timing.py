@@ -7,19 +7,39 @@ import os
 import re
 import time
 from datetime import UTC, datetime
+from http.cookiejar import CookieJar
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPCookieProcessor, Request, build_opener
 from uuid import uuid4
 
 import pytest
 
 BASE = os.getenv("INTEGRATION_BASE_URL")
+USERNAME, PASSWORD = os.getenv("INTEGRATION_USERNAME"), os.getenv("INTEGRATION_PASSWORD")
 pytestmark = pytest.mark.skipif(not BASE, reason="Set INTEGRATION_BASE_URL to run against a scratch stack")
 FIELDS = "ts level service host_name action outcome src_ip user dst_port url_path msg".split()
 
 
+_session = build_opener(HTTPCookieProcessor(CookieJar()))  # keeps the session cookie between calls
+_csrf = {"token": ""}
+
+
+def sign_in():
+    """Sign in through the public API like any client: session first (for a CSRF token), then the credentials."""
+    assert USERNAME and PASSWORD, "Set INTEGRATION_USERNAME and INTEGRATION_PASSWORD (an account made with `flask users create`)"
+    with _session.open(Request(f"{BASE}/api/v1/auth/session"), timeout=5) as response:
+        token = json.load(response)["csrf_token"]
+    login = Request(f"{BASE}/api/v1/auth/login", data=json.dumps({"username": USERNAME, "password": PASSWORD}).encode(),
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": token})
+    with _session.open(login, timeout=5) as response:
+        _csrf["token"] = json.load(response)["csrf_token"]
+
+
 def request(path, *, data=None, headers=None):
-    with urlopen(Request(f"{BASE}{path}", data=data, headers=headers or {}), timeout=5) as response:
+    headers = dict(headers or {})
+    if data is not None:  # every write carries the CSRF token
+        headers["X-CSRF-Token"] = _csrf["token"]
+    with _session.open(Request(f"{BASE}{path}", data=data, headers=headers), timeout=5) as response:
         return response.status, json.load(response)
 
 
@@ -76,6 +96,7 @@ def until(fetch, ready, deadline, *, warming=False):
 
 @pytest.fixture(scope="module", autouse=True)
 def warm_up():
+    sign_in()
     upload_id, start, _, _ = upload("csv", 1)
     until(lambda: request(f"/api/v1/logs?file_id={upload_id}"),
           lambda body: body.get("total") == 1, start + 120, warming=True)

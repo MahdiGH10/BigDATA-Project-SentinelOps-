@@ -31,6 +31,15 @@ jobs:
           docker compose -p sentinelops-kafka-check --env-file .env.example \
             -f docker-compose.yml -f compose/kafka.yml \
             up -d --build --wait --wait-timeout 240 logstash logstash-indexer webapp reconciler
+      - name: Create a throwaway account for the upload check
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "CHECK_USERNAME=kafka-check" >> "$GITHUB_ENV"
+          echo "CHECK_PASSWORD=$password" >> "$GITHUB_ENV"
+          printf '%s\n' "$password" | docker compose -p sentinelops-kafka-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml \
+            exec -T webapp flask --app app:create_app users create --username kafka-check --role admin --password-stdin
       - name: Verify recovery, replay and CSV upload
         run: python3 scripts/check_kafka_recovery.py
       - name: Print pipeline logs on failure
