@@ -12,7 +12,7 @@ from app.services.search import parse_params
 from app.services.uploads import STATUSES
 
 REPO = Path(__file__).resolve().parents[2]
-UNDOCUMENTED_ON_PURPOSE = {"/", "/upload", "/search", "/history", "/apidocs", "/api/docs", "/api/openapi.json"}  # pages and the docs themselves
+DOCS_ROUTES = {"/apidocs", "/api/docs", "/api/openapi.json"}
 SPEC = build_spec(DOC_DEFAULTS)
 
 
@@ -26,7 +26,7 @@ def app():
 def app_operations(app) -> set[tuple[str, str]]:
     ops = set()
     for rule in app.url_map.iter_rules():
-        if rule.endpoint == "static" or rule.rule in UNDOCUMENTED_ON_PURPOSE:
+        if rule.endpoint == "static" or rule.endpoint.startswith("pages.") or rule.rule in DOCS_ROUTES:
             continue
         path = re.sub(r"<(?:\w+:)?(\w+)>", r"{\1}", rule.rule)
         ops |= {(path, method.lower()) for method in rule.methods - {"HEAD", "OPTIONS"}}

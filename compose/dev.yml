@@ -1,6 +1,9 @@
 # DEV: hot reload, debug on, local code mounted into the webapp container.
 # Ports stay private (ADR-6). Use:  make up            (ENV=dev is the default)
 services:
+  kibana:
+    environment:
+      - SECURITY_SHOWINSECURECLUSTERWARNING=false
   webapp:
     environment:
       - FLASK_DEBUG=1

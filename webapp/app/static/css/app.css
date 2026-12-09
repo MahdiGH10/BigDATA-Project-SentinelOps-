@@ -41,3 +41,69 @@
 .spinner { display: inline-block; width: 1rem; height: 1rem; border: 2px solid #cbd5d9; border-top-color: var(--teal); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; margin-right: .4rem; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+body.kibana-shell {
+  --kibana-border: #25303b;
+  --kibana-muted: #a6b8c4;
+  --kibana-accent: #8bc8dd;
+  background: #0a0e13;
+  color: #ecf2f5;
+  color-scheme: dark;
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, sans-serif;
+}
+.kibana-shell a { color: inherit; text-decoration: none; }
+.kibana-shell > header { display: flex; align-items: center; gap: .75rem; padding-inline: 1rem; min-height: 76px; background: #0c1117; border-bottom: 1px solid var(--kibana-border); }
+.kibana-shell #health-indicator { margin-left: auto; font-size: .75rem; }
+.kibana-shell > .flex { display: flex; flex: 1; min-width: 0; }
+.kibana-shell main { flex: 1; min-width: 0; padding: 1rem; }
+.kibana-shell main nav ol { display: flex; list-style: none; margin: 0; padding: 0; font-size: .8125rem; }
+.kibana-shell main > nav ol { gap: .25rem; }
+.kibana-shell #menu-toggle { border: 1px solid var(--kibana-border); border-radius: .25rem; padding: .25rem .5rem; background: transparent; color: inherit; }
+.kibana-brand { display: inline-flex; align-items: center; gap: .625rem; font-size: 1.125rem; letter-spacing: 0; }
+.kibana-mark { display: grid; place-items: center; width: 30px; height: 30px; background: #193541; border-radius: 7px; }
+.kibana-mark, .kibana-brand-accent { color: var(--kibana-accent); }
+.kibana-shell #sidebar { flex: none; width: 13rem; padding: .75rem; box-sizing: border-box; background: #0e131a; border-right: 1px solid var(--kibana-border); }
+.kibana-shell #sidebar.hidden { display: none; }
+.kibana-shell #sidebar ul { list-style: none; padding: 0; margin: 0; }
+.kibana-shell #sidebar a[aria-current="page"] { background: #1b303b; color: var(--kibana-accent); }
+.kibana-shell #sidebar a { display: flex; align-items: center; gap: .75rem; border-radius: .5rem; padding: .5rem .75rem; }
+.kibana-shell #sidebar a::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--kibana-accent); flex: none; }
+.kibana-shell main nav, .kibana-heading p { color: var(--kibana-muted); }
+.kibana-shell footer { background: #0c1117; border-color: var(--kibana-border); color: var(--kibana-muted); }
+.kibana-shell :focus-visible { outline-color: var(--kibana-accent); }
+.kibana-workspace { container-type: inline-size; }
+.kibana-heading { margin-block: 1.5rem 1rem; }
+.kibana-heading h1 { margin: 0; font-size: 1.8125rem; font-weight: 700; line-height: 1.2; }
+.kibana-heading p { font-size: .875rem; margin-top: .5rem; }
+.kibana-toolbar, .kibana-refresh { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.kibana-toolbar { justify-content: space-between; margin-bottom: 1rem; }
+.kibana-views { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1rem; padding-bottom: .25rem; border-bottom: 1px solid var(--kibana-border); }
+.kibana-views a { padding: .5rem .75rem; border-radius: .375rem; font-size: .875rem; }
+.kibana-views a:hover, .kibana-views a[aria-current="page"] { background: #1b303b; color: var(--kibana-accent); }
+.kibana-views a[aria-current="page"] { font-weight: 600; }
+.kibana-periods { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border: 1px solid var(--kibana-border); border-radius: .5rem; background: #111820; }
+.kibana-periods a { border-radius: .375rem; padding: .375rem .625rem; font-size: .875rem; }
+.kibana-periods a:hover, .kibana-periods a[aria-current="true"] { background: #1b303b; color: var(--kibana-accent); }
+.kibana-periods a[aria-current="true"] { font-weight: 600; }
+.kibana-refresh { color: var(--kibana-muted); font-size: .8125rem; }
+.kibana-refresh-button { color: var(--kibana-accent); border-color: var(--kibana-border); background: #151f29; }
+.kibana-refresh-button:hover { background: #1b303b; }
+.kibana-note { background: #1e2d29; color: #8acdb0; border-radius: .375rem; padding: .75rem 1rem; margin-bottom: 1rem; font-size: .8125rem; }
+.kibana-status { padding: 2rem 1rem; border: 1px dashed var(--kibana-border); border-radius: .5rem; color: var(--kibana-muted); text-align: center; }
+.kibana-frame { width: 100%; height: 52rem; box-sizing: border-box; border: 1px solid var(--kibana-border); border-radius: .5rem; background: #111820; }
+.kibana-frame:not([hidden]) { display: block; }
+@container (max-width: 768px) {
+  .kibana-frame { height: 79rem; }
+}
+@media (min-width: 1024px) {
+  .kibana-shell #menu-toggle { display: none; }
+  .kibana-shell #sidebar, .kibana-shell #sidebar.hidden { display: block; width: 230px; }
+  .kibana-shell main { padding: 1.5rem 2rem; }
+}
+@media (max-width: 640px) {
+  .kibana-shell > .flex > #sidebar { position: absolute; z-index: 10; min-height: 10rem; }
+}

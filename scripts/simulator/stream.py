@@ -18,10 +18,14 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(microsecond=0)
 
 
-def run(host: str, port: int, scenarios: list[str], rate: float, duration: float | None, seed: int) -> int:
+def run(host: str, port: int, scenarios: list[str], rate: float, duration: float | None, seed: int,
+        *, count: int | None = None) -> int:
     """Returns the number of events sent. Attack events are replayed with their own spacing, starting immediately."""
     if rate <= 0:
         raise ValueError("--rate must be positive")
+    if count is not None and count < 1:
+        raise ValueError("--count must be positive")
+    limit = float("inf") if count is None else count
     world = World(seed)
     start = _now()
     pending: list[dict] = []
@@ -40,20 +44,21 @@ def run(host: str, port: int, scenarios: list[str], rate: float, duration: float
                 conn.sendall((json.dumps(record(item)) + "\n").encode())
 
             next_baseline = time.monotonic()
-            while deadline is None or time.monotonic() < deadline:
+            while sent < limit and (deadline is None or time.monotonic() < deadline):
                 now = _now()
-                while pending and pending[0]["ts"] <= now + timedelta(seconds=1):
+                while sent < limit and pending and pending[0]["ts"] <= now + timedelta(seconds=1):
                     send(pending.pop(0))
                     sent += 1
-                if background and time.monotonic() >= next_baseline:
+                if sent < limit and background and time.monotonic() >= next_baseline:
                     e = baseline_event(world, now)
                     if not ("silence" in scenarios and e["service"] == SILENCED_SERVICE):
                         send(e)
                         sent += 1
-                    next_baseline += 1 / rate
-                if not background and not pending:
+                    next_baseline = time.monotonic() + 1 / rate
+                if sent == limit or (not background and not pending):
                     break
-                time.sleep(min(0.2, 1 / rate))
+                remaining = max(0, next_baseline - time.monotonic()) if background else 1 / rate
+                time.sleep(min(0.2, remaining))
     except KeyboardInterrupt:
         log.info("interrupted")
     log.info("sent %d events", sent)
