@@ -1,0 +1,37 @@
+name: Auth detection
+
+on:
+  pull_request:
+    branches: [develop, feat/SCRUM-57-kafka-replay]
+    paths:
+      - ".github/workflows/auth-detection.yml"
+      - "compose/*.yml"
+      - "docker-compose.yml"
+      - "scripts/check_auth_detection.py"
+      - "worker/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  detection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run rule unit tests
+        run: PYTHONPATH=worker python3 -m unittest discover -s worker/tests
+      - name: Start the isolated worker stack
+        run: |
+          docker compose -p sentinelops-detection-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml \
+            up -d --build --wait --wait-timeout 180 auth-detector
+      - name: Verify restart, replay and incident evidence
+        run: python3 scripts/check_auth_detection.py
+      - name: Print worker logs on failure
+        if: failure()
+        run: |
+          docker compose -p sentinelops-detection-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml \
+            logs --tail 100 auth-detector kafka-init

@@ -1,0 +1,14 @@
+# Use with docker-compose.yml and compose/kafka.yml.
+services:
+  auth-detector:
+    build: ./worker
+    restart: unless-stopped
+    environment:
+      MONGO_URL: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/?authSource=admin
+      MONGO_DB: ${MONGO_DB:-sentinelops}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      DETECTION_WINDOW_SECONDS: ${DETECTION_WINDOW_SECONDS:-300}
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      mongodb: { condition: service_healthy }
+    networks: [backend]

@@ -1,0 +1,114 @@
+"""Verify the baseline rule against Kafka and MongoDB on a scratch project."""
+import json
+import subprocess
+import time
+from datetime import UTC, datetime
+from ipaddress import IPv6Address
+from uuid import uuid4
+
+PROJECT = "sentinelops-detection-check"
+TOPIC = "security-events.v1"
+GROUP = "sentinelops-auth-detector"
+COMPOSE = [
+    "docker", "compose", "-p", PROJECT, "--env-file", ".env.example", "-f", "docker-compose.yml",
+    "-f", "compose/kafka.yml", "-f", "compose/detection.yml",
+]
+
+
+def compose(*args: str, data: str | None = None) -> str:
+    return subprocess.run([*COMPOSE, *args], input=data, stdout=subprocess.PIPE, text=True,
+                          check=True, timeout=60).stdout.strip()
+
+
+def kafka(tool: str, *args: str, data: str | None = None) -> str:
+    return compose("exec", "-T", "kafka", f"/opt/kafka/bin/kafka-{tool}.sh",
+                   "--bootstrap-server", "kafka:9092", *args, data=data)
+
+
+def end_offset() -> int:
+    return int(kafka("get-offsets", "--topic", TOPIC).rsplit(":", 1)[1])
+
+
+def wait_for_commit(target: int) -> None:
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        output = kafka("consumer-groups", "--group", GROUP, "--describe")
+        for line in output.splitlines():
+            fields = line.split()
+            if len(fields) >= 4 and fields[:3] == [GROUP, TOPIC, "0"] and fields[3].isdigit() and int(fields[3]) >= target:
+                return
+        time.sleep(1)
+    raise TimeoutError(f"Detector did not commit through offset {target}")
+
+
+def send(records: list[dict]) -> None:
+    kafka("console-producer", "--topic", TOPIC, "--producer-property", "acks=all",
+          data="".join(json.dumps(item) + "\n" for item in records))
+
+
+def incidents(ip: str) -> list[dict]:
+    query = """
+import json, os, sys
+from pymongo import MongoClient
+with MongoClient(os.environ['MONGO_URL'], serverSelectionTimeoutMS=5000) as client:
+    records = client[os.environ['MONGO_DB']].incidents.find(
+        {'source_ip': sys.argv[1]}, {'event_ids': 1, 'simulated': 1, 'status': 1}
+    )
+    print(json.dumps(list(records)))
+"""
+    return json.loads(compose("exec", "-T", "auth-detector", "python", "-c", query, ip))
+
+
+def replay_from(offset: int) -> None:
+    compose("stop", "auth-detector")
+    kafka("consumer-groups", "--group", GROUP, "--topic", f"{TOPIC}:0",
+          "--reset-offsets", "--to-offset", str(offset), "--execute")
+    compose("start", "auth-detector")
+
+
+def main() -> None:
+    run_id = uuid4()
+    ip = str(IPv6Address(int(IPv6Address("2001:db8::")) | (run_id.int & ((1 << 96) - 1))))
+    epoch = int(time.time())
+    timestamp = datetime.fromtimestamp(epoch - epoch % 300 + 1, tz=UTC).isoformat()
+
+    def event(number: int, *, outcome: str = "failure", category: str = "authentication",
+              address: str = ip) -> dict:
+        return {
+            "@timestamp": timestamp,
+            "event": {"id": f"{run_id}-{number}", "category": category, "action": "login", "outcome": outcome},
+            "source": {"ip": address},
+        }
+
+    start = end_offset()
+    batch = [event(i) for i in range(4)]
+    send([*batch, batch[0], event(10, outcome="success"), event(11, category="network"),
+          event(12, address="192.0.2.58")])
+    before_fifth = end_offset()
+    wait_for_commit(before_fifth)
+    if incidents(ip):
+        raise RuntimeError("An incident opened before the fifth unique login failure")
+
+    replay_from(start)
+    wait_for_commit(before_fifth)
+    if incidents(ip):
+        raise RuntimeError("Replaying four failures opened an incident")
+
+    fifth = event(4)
+    send([fifth, event(5)])
+    finish = end_offset()
+    wait_for_commit(finish)
+    initial = incidents(ip)
+    expected = {r["event"]["id"] for r in [*batch, fifth]}
+    if len(initial) != 1 or set(initial[0]["event_ids"]) != expected or initial[0]["simulated"] is not True:
+        raise RuntimeError(f"Expected one simulated incident with five evidence IDs, got {initial}")
+
+    replay_from(start)
+    wait_for_commit(finish)
+    if incidents(ip) != initial:
+        raise RuntimeError("The incident changed after replay")
+    print("One simulated incident, five unique evidence IDs, zero duplicate incidents after two replays.")
+
+
+if __name__ == "__main__":
+    main()
