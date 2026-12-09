@@ -4,6 +4,14 @@
 
 The operator uploads security logs or runs the simulator. The analyst searches events and reviews dashboards. The auditor needs an attributable history of incidents and a monthly report. Contributor-owned log content is untrusted input.
 
+```mermaid
+flowchart LR
+    Operator["Operator"] -->|"Uploads logs and runs the demo"| SOC["SentinelOps"]
+    Producer["Synthetic log source"] -->|"Continuous events"| SOC
+    Analyst["SOC analyst"] -->|"Searches and investigates"| SOC
+    Auditor["Auditor"] -->|"Reviews monthly totals and incident history"| SOC
+```
+
 ## Containers and deployment
 
 ```mermaid
@@ -26,6 +34,31 @@ flowchart LR
 ```
 
 Compose publishes Flask and Kibana on loopback in development. Elasticsearch, MongoDB, Redis, and Kafka stay on the internal network. The optional Kafka broker uses one replica and its topic has both time and byte retention limits. A broker or volume loss can destroy the retained backlog. Recovery tests cover an indexer outage. Elasticsearch daily indexes have no automatic lifecycle policy in this configuration.
+
+```mermaid
+flowchart TB
+    Browser["Host browser"]
+    subgraph Host["Single Docker host"]
+      subgraph Network["Compose backend network"]
+        Web["Flask and reconciler"]
+        K["Kibana"]
+        LS["Logstash"]
+        Storage["Elasticsearch, MongoDB, Redis"]
+        Optional["Optional Kafka + Logstash indexer"]
+      end
+      Volumes["Named data volumes + shared upload watch directory"]
+    end
+    Browser -->|"127.0.0.1:8000"| Web
+    Browser -->|"127.0.0.1:5601"| K
+    Web --> Storage
+    K --> Storage
+    LS --> Storage
+    LS --> Optional --> Storage
+    Web --- Volumes
+    LS --- Volumes
+    Storage --- Volumes
+    Optional --- Volumes
+```
 
 | Data owner | What it stores |
 | --- | --- |
@@ -69,4 +102,4 @@ Run `python3 scripts/check_soc_upload.py --base-url http://localhost:8000` on a 
 
 Both runs used the already-running development stack. The stream was sent as a burst through the direct Logstash TCP input and timed from batch submission to Elasticsearch observation. It excludes Kafka and the browser. Its bind mounts may differ from a clean checkout of develop, and the sampled timings are one run. Record the exact image versions and revisions before repeating for release evidence. Measure stream source to Elasticsearch and stream source to browser separately. Report p50 and p95 across unique events, duplicate counts after replay, and recovery time after an indexer restart. The 500 ms browser target remains unverified.
 
-The [Kafka recovery workflow](https://github.com/MahdiGH10/BigDATA-Project-SentinelOps-/actions/runs/47199982192) covers indexer downtime and replay. The [worker integration PR](https://github.com/MahdiGH10/BigDATA-Project-SentinelOps-/pull/31) covers detection and replay. The follow-up Scenario C change persists simulated blocks and opens disallowed-country incidents. The [Kibana integration PR](https://github.com/MahdiGH10/BigDATA-Project-SentinelOps-/pull/32) carries the read-only dashboard and saved objects. SOC notification delivery, monthly compliance reporting and authenticated incident actions remain open.
+The [Kafka recovery workflow](https://github.com/MahdiGH10/BigDATA-Project-SentinelOps-/actions/runs/47199982192) covers indexer downtime and replay. The [worker integration PR](https://github.com/MahdiGH10/BigDATA-Project-SentinelOps-/pull/31) covers detection and replay. The follow-up Scenario C change persists simulated blocks and opens disallowed-country incidents. The [Kibana integration PR](https://github.com/MahdiGH10/BigDATA-Project-SentinelOps-/pull/32) carries the read-only dashboard and saved objects. The monthly compliance operator command is in review. SOC notification delivery, a browser report export, and authenticated incident actions remain open.
