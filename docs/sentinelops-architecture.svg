@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="940" viewBox="0 0 1440 940" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1080" viewBox="0 0 1440 1080" role="img" aria-labelledby="title description">
   <title id="title">SentinelOps — architecture et flux de données</title>
-  <desc id="description">Le navigateur accède à Flask et Kibana. Flask dépose les fichiers par déplacement atomique. Logstash normalise et enrichit les fichiers et les événements TCP, puis écrit dans Elasticsearch directement ou via le profil Kafka. Le worker Kafka écrit les incidents dans MongoDB. Le réconciliateur compare les compteurs Elasticsearch avec les métadonnées MongoDB. Redis met les statistiques en cache. Le modèle ML est évalué hors ligne.</desc>
+  <desc id="description">Le navigateur accède à Flask et Kibana. Flask dépose les fichiers par déplacement atomique. Logstash normalise et enrichit les fichiers et les événements TCP, puis écrit dans Elasticsearch directement ou via le profil Kafka. Le worker Kafka écrit les incidents dans MongoDB. Le réconciliateur compare les compteurs Elasticsearch avec les métadonnées MongoDB. Redis met les statistiques en cache. Docker Compose constitue le déploiement actuel. Kubernetes est une cible de staging proposée qui réutilise les mêmes images. Le modèle ML est évalué hors ligne.</desc>
   <defs>
     <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 4.5L0 9Z" fill="#477187"/></marker>
     <style>
@@ -14,15 +14,16 @@
       .label{font-size:13px;fill:#355368;paint-order:stroke;stroke:#f5f8fa;stroke-width:5px;stroke-linejoin:round}
     </style>
   </defs>
-  <rect width="1440" height="940" fill="#f5f8fa"/>
+  <rect width="1440" height="1080" fill="#f5f8fa"/>
   <rect x="0" y="0" width="1440" height="9" fill="#1d5c73"/>
   <text x="52" y="62" class="headline">SentinelOps · Architecture système</text>
   <text x="52" y="94" class="sub">Scénario C · Collecte, recherche et détection des événements de sécurité</text>
 
   <rect x="42" y="164" width="1356" height="604" rx="22" fill="#eef3f6" stroke="#9eb4c3"/>
-  <text x="64" y="195" class="section">DOCKER COMPOSE · RÉSEAU INTERNE</text>
+  <text x="64" y="195" class="section">DÉPLOIEMENT ACTUEL · DOCKER COMPOSE</text>
   <text x="1356" y="195" text-anchor="end" class="small">Accès local : Flask :8000 · Kibana :5601</text>
 
+    <rect class="node optional" x="565" y="506" width="475" height="220" rx="15" fill-opacity=".6"/>
   <g class="flow">
     <path d="M370 151V214"/><path d="M430 132H1140V214"/>
     <path d="M165 151V234H262"/><path d="M166 151V415H262"/>
@@ -41,7 +42,7 @@
     <rect class="node" x="307" y="113" width="123" height="38" rx="9"/><text class="small" x="368" y="137" text-anchor="middle">Navigateur</text>
 
     <rect class="node" x="262" y="214" width="234" height="63" rx="10"/>
-    <text class="name" x="282" y="240">Flask 3</text><text class="small" x="282" y="261">Interface · API · Validation</text>
+    <text class="name" x="282" y="240">Flask 3</text><text class="small" x="282" y="261">Interface Jinja · API · Validation</text>
     <rect class="node" x="262" y="319" width="234" height="66" rx="10"/>
     <text class="name" x="282" y="345">Volume d’import</text><text class="small" x="282" y="367">Dépôt atomique · /data/watch</text>
     <rect class="node" x="262" y="406" width="234" height="94" rx="10"/>
@@ -50,7 +51,6 @@
     <rect class="store" x="586" y="328" width="184" height="67" rx="10"/>
     <text class="name" x="604" y="354">Redis 7</text><text class="small" x="604" y="375">Cache stats · TTL 30 s</text>
 
-    <rect class="node optional" x="565" y="506" width="475" height="220" rx="15" fill-opacity=".6"/>
     <text class="section" x="586" y="710">PROFIL KAFKA · ACTIVATION OPTIONNELLE</text>
     <rect class="node" x="586" y="522" width="192" height="94" rx="10"/>
     <text class="name" x="604" y="550">Kafka</text><text class="small" x="604" y="573">security-events.v1</text>
@@ -58,7 +58,7 @@
     <rect class="node" x="826" y="522" width="192" height="76" rx="10"/>
     <text class="name" x="844" y="551">Indexeur Logstash</text><text class="small" x="844" y="575">Écriture par ID stable</text>
     <rect class="node" x="826" y="634" width="192" height="65" rx="10"/>
-    <text class="name" x="844" y="660">Worker de détection</text><text class="small" x="844" y="680">Cinq échecs · Incident</text>
+    <text class="name" x="844" y="660">Worker de détection</text><text class="small" x="844" y="680">Bloc simulé · Alerte pays</text>
 
     <rect class="node" x="1068" y="214" width="268" height="63" rx="10"/>
     <text class="name" x="1088" y="240">Kibana 8</text><text class="small" x="1088" y="261">Cinq tableaux en lecture seule</text>
@@ -77,11 +77,15 @@
   </g>
 
   <rect class="note" x="42" y="797" width="662" height="101" rx="13"/>
-  <text x="64" y="827" class="section">EN REVUE · HORS DU FLUX PRINCIPAL</text>
-  <text x="64" y="855" class="small">Boîte d’incidents, règles pays et blocage simulé, rapport mensuel.</text>
+  <text x="64" y="827" class="section">ANALYSE ET FONCTIONNALITÉS EN REVUE</text>
+  <text x="64" y="855" class="small">Boîte d’incidents en lecture seule · Rapport mensuel en revue.</text>
   <text x="64" y="878" class="small">Isolation Forest : évaluation hors ligne. Aucune décision en temps réel.</text>
   <rect class="node" x="725" y="797" width="673" height="101" rx="13"/>
   <text x="747" y="827" class="section">GARANTIES ET LIMITES</text>
   <text x="747" y="855" class="small">La relecture conserve les mêmes IDs. Un seul broker ne fournit pas de réplication.</text>
   <text x="747" y="878" class="small">Le statut d’import vient des compteurs Elasticsearch. Redis accélère les agrégations.</text>
+  <rect class="node optional" x="42" y="923" width="1356" height="111" rx="13"/>
+  <text x="64" y="953" class="section">CIBLE PROPOSÉE · KUBERNETES STAGING</text>
+  <text x="64" y="982" class="small">Réutiliser les mêmes images pour Flask, Logstash et le worker. Les bases et Kafka gardent des volumes persistants.</text>
+  <text x="64" y="1007" class="small">Flask et Logstash partagent un volume d’import pour conserver le déplacement atomique. Planifier des tests après redémarrage des pods.</text>
 </svg>
