@@ -1,47 +1,58 @@
 {% extends "base.html" %}
 {% block title %}Vue SOC{% endblock %}
-{% block crumbs %}<li aria-hidden="true">/</li><li aria-current="page">Vue SOC</li>{% endblock %}
+{% block color_scheme %}dark{% endblock %}
+{% block body_class %}kibana-shell soc-shell{% endblock %}
+{% block brand %}<span class="kibana-brand"><span class="kibana-mark" aria-hidden="true">S</span><span>Sentinel<span class="kibana-brand-accent">Ops</span></span></span>{% endblock %}
+{% block crumbs %}<li><span aria-current="page"> / Vue SOC</span></li>{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-end gap-3 mb-4">
-  <div>
-    <h1 class="text-2xl font-semibold">Vue SOC</h1>
-    <p class="text-sm text-slate-500" id="refresh-info">Chargement…</p>
+<div class="soc-workspace" data-search-url="{{ url_for('pages.search') }}">
+  <header class="soc-heading">
+    <h1>Vue d’ensemble</h1>
+    <div class="soc-actions">
+      <a class="btn btn-secondary" href="{{ url_for('pages.search') }}">Explorer les logs</a>
+      <a class="btn btn-primary" href="{{ url_for('pages.upload') }}">Importer des logs</a>
+    </div>
+  </header>
+
+  <div class="soc-status">
+    <p id="refresh-info" role="status">Chargement des indicateurs…</p>
+    <div class="soc-actions">
+      <label for="soc-days">Période</label>
+      <select id="soc-days"><option value="7">7 jours</option><option value="30" selected>30 jours</option></select>
+      <button type="button" id="pause" class="btn btn-secondary" aria-pressed="false">Suspendre</button>
+      <button type="button" id="refresh" class="btn btn-secondary">Actualiser</button>
+    </div>
   </div>
-  <div class="ml-auto flex gap-2">
-    <button type="button" id="pause" class="btn btn-secondary" aria-pressed="false">Suspendre l'actualisation</button>
-    <button type="button" id="refresh" class="btn btn-secondary">Actualiser</button>
+
+  <section class="soc-kpis" aria-label="Indicateurs">
+    <div class="card"><p>Événements indexés</p><strong id="kpi-total">—</strong></div>
+    <div class="card"><p>Aujourd’hui (UTC)</p><strong id="kpi-today">—</strong></div>
+    <div class="card"><p>Erreurs et événements critiques</p><strong id="kpi-errors">—</strong></div>
+    <div class="card"><p id="kpi-files-label">Fichiers reçus</p><strong id="kpi-files">—</strong></div>
+  </section>
+
+  <div class="soc-panels">
+    <section class="card" aria-labelledby="auth-title">
+      <div class="soc-panel-heading"><h2 id="auth-title">Activité d’authentification</h2><p>Réussite sur la période <strong id="kpi-success">—</strong></p></div>
+      <div class="soc-chart"><canvas id="trend" aria-label="Connexions réussies et échouées par jour" role="img"></canvas><p class="soc-chart-status" hidden></p></div>
+      <label class="soc-chart-filter" for="soc-event-day">Examiner une journée
+        <select id="soc-event-day" disabled><option value="">Choisir une date</option></select>
+      </label>
+    </section>
+    <section class="card" aria-labelledby="ips-title">
+      <div class="soc-panel-heading"><h2 id="ips-title">Sources avec le plus d’échecs</h2><p>Authentifications échouées sur la période</p></div>
+      <div id="failing-ips"></div>
+    </section>
+    <section class="card" aria-labelledby="events-title">
+      <div class="soc-panel-heading"><h2 id="events-title">Événements récents</h2><a href="{{ url_for('pages.search') }}">Ouvrir l’explorateur ↗</a></div>
+      <div id="latest" class="table-wrap"></div>
+    </section>
+    <section class="card" aria-labelledby="levels-title">
+      <div class="soc-panel-heading"><h2 id="levels-title">Répartition par niveau</h2></div>
+      <div class="soc-chart soc-chart-compact"><canvas id="levels" aria-label="Événements par niveau" role="img"></canvas><p class="soc-chart-status" hidden></p></div>
+    </section>
   </div>
 </div>
-
-<section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3" aria-label="Indicateurs">
-  <div class="card"><p class="text-3xl font-bold" style="color: var(--teal)" id="kpi-total">—</p><p class="text-xs text-slate-500">Logs indexés</p></div>
-  <div class="card"><p class="text-3xl font-bold" style="color: var(--blue)" id="kpi-today">—</p><p class="text-xs text-slate-500">Aujourd'hui (UTC)</p></div>
-  <div class="card"><p class="text-3xl font-bold" style="color: var(--red)" id="kpi-errors">—</p><p class="text-xs text-slate-500">Erreurs / critiques</p></div>
-  <div class="card"><p class="text-3xl font-bold" style="color: var(--orange)" id="kpi-files">—</p><p class="text-xs text-slate-500" id="kpi-files-label">Fichiers reçus</p></div>
-</section>
-<p class="text-xs text-slate-500 mt-2">Taux de réussite des authentifications : <strong id="kpi-success">—</strong></p>
-
-<section class="grid grid-cols-1 xl:grid-cols-3 gap-3 mt-3">
-  <div class="card xl:col-span-2">
-    <h2 class="card-title">Connexions · succès / échec (30 jours)</h2>
-    <div class="relative h-64"><canvas id="trend" aria-label="Succès et échecs par jour" role="img"></canvas></div>
-  </div>
-  <div class="card">
-    <h2 class="card-title">Répartition par niveau</h2>
-    <div class="relative h-64"><canvas id="levels" aria-label="Événements par niveau" role="img"></canvas></div>
-  </div>
-</section>
-
-<nav class="flex flex-wrap gap-2 mt-3" aria-label="Accès rapides">
-  <a class="btn btn-primary" href="{{ url_for('pages.upload') }}">Importer des logs</a>
-  <a class="btn btn-secondary" href="{{ url_for('pages.search') }}">Explorer</a>
-  <span class="btn btn-secondary" aria-disabled="true" title="Disponible avec l'alerting (S4)">Incidents (S4)</span>
-</nav>
-
-<section class="card mt-3">
-  <h2 class="card-title">10 derniers événements</h2>
-  <div id="latest" class="table-wrap"></div>
-</section>
 {% endblock %}
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>

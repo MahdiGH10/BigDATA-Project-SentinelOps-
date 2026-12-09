@@ -87,7 +87,10 @@ def test_overview_has_the_four_cards_charts_and_quick_links(client):
     html = client.get("/", headers=BROWSER).get_data(as_text=True)
     for element_id in ("kpi-total", "kpi-today", "kpi-errors", "kpi-files", "trend", "levels", "latest", "pause"):
         assert f'id="{element_id}"' in html, element_id
-    assert 'href="/upload"' in html and 'aria-disabled="true"' in html  # incidents not available yet
+    assert 'href="/upload"' in html
+    assert 'data-search-url="/search"' in html
+    for control in ("soc-days", "soc-event-day", "failing-ips", "refresh-info"):
+        assert f'id="{control}"' in html
     assert "chart.js@4.4.4" in html
 
 
@@ -159,7 +162,7 @@ def test_unknown_kibana_period_uses_the_default(client):
     html = client.get("/kibana?period=unknown").get_data(as_text=True)
     assert 'href="/kibana?dashboard=authentication&amp;period=15m" aria-current="true"' in html
     assert "now-15m" in html
-    assert "Actualisation auto · 0,5 s" in html
+    assert "Intervalle configuré · 0,5 s" in html
 
 
 def test_kibana_switches_dashboards_and_keeps_the_period(client):
