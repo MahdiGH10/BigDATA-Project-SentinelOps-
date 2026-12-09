@@ -6,8 +6,9 @@ import subprocess
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from http.cookiejar import CookieJar
 from typing import TypeVar
-from urllib.request import Request, urlopen
+from urllib.request import HTTPCookieProcessor, Request, build_opener
 from uuid import uuid4
 
 TOPIC = "security-events.v1"
@@ -38,8 +39,10 @@ def end_offset() -> int:
 
 def indexed(host: str) -> list[dict]:
     query = {"size": COUNT + 1, "version": True, "query": {"term": {"host.name": host}}}
+    # A new index can return 503 while its primary shard is starting.
     response = compose(
-        "exec", "-T", "elasticsearch", "curl", "-fsS",
+        "exec", "-T", "elasticsearch", "curl", "-fsS", "--retry", "4",
+        "--retry-max-time", "10", "--max-time", "5",
         "http://localhost:9200/security-logs-*/_search?allow_no_indices=true",
         "-H", "Content-Type: application/json", "-d", json.dumps(query),
     )
@@ -56,8 +59,23 @@ def wait_for(check: Callable[[], Result], seconds: int = 150) -> Result:
     raise TimeoutError(f"Timed out waiting for {check.__name__}")
 
 
+def signed_in_opener(origin: str):
+    """The upload API needs a session: sign in as the account the workflow created (CHECK_USERNAME / CHECK_PASSWORD)."""
+    opener = build_opener(HTTPCookieProcessor(CookieJar()))
+    with opener.open(f"{origin}/api/v1/auth/session", timeout=10) as response:
+        token = json.load(response)["csrf_token"]
+    body = json.dumps({"username": os.environ["CHECK_USERNAME"], "password": os.environ["CHECK_PASSWORD"]}).encode()
+    login = Request(f"{origin}/api/v1/auth/login", data=body,
+                    headers={"Content-Type": "application/json", "X-CSRF-Token": token})
+    with opener.open(login, timeout=10) as response:
+        opener.csrf = json.load(response)["csrf_token"]
+    return opener
+
+
 def check_upload(now: str) -> None:
-    base = "http://127.0.0.1:18057/api/v1/files"
+    origin = "http://127.0.0.1:18057"
+    base = f"{origin}/api/v1/files"
+    opener = signed_in_opener(origin)
     boundary = uuid4().hex
     host = f"upload-{uuid4().hex}"
     csv = (
@@ -68,12 +86,13 @@ def check_upload(now: str) -> None:
         f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="kafka-check.csv"\r\n'
         f"Content-Type: text/csv\r\n\r\n{csv}\r\n--{boundary}--\r\n"
     )
-    request = Request(base, data=body.encode(), headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urlopen(request, timeout=10) as response:
+    request = Request(base, data=body.encode(), headers={
+        "Content-Type": f"multipart/form-data; boundary={boundary}", "X-CSRF-Token": opener.csrf})
+    with opener.open(request, timeout=10) as response:
         file_id = json.load(response)["id"]
 
     def upload_indexed() -> bool:
-        with urlopen(f"{base}/{file_id}", timeout=10) as response:
+        with opener.open(f"{base}/{file_id}", timeout=10) as response:
             metadata = json.load(response)
         return metadata["status"] == "indexed" and metadata["rows_indexed"] == 1
 

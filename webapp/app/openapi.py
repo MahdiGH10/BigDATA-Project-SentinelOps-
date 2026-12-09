@@ -10,6 +10,7 @@ import sys
 from collections.abc import Mapping
 from typing import Any
 
+from .access import ALL_PERMISSIONS, ROLES
 from .services.search import (
     CSV_COLUMNS,
     LEVELS,
@@ -138,8 +139,19 @@ def _schemas() -> dict[str, Any]:
             "items": _arr(_ref("LogEvent")), "total": _i(), "page": _i(), "page_size": _i(), "took_ms": _i(),
             "window": _ref("Window"),
         }),
+        "AuthUser": _obj({
+            "id": _s(), "username": _s(), "role": _s(enum=list(ROLES)),
+            "permissions": _arr(_s(enum=sorted(ALL_PERMISSIONS))),
+        }, required=["id", "username", "role", "permissions"]),
+        "AuthSession": _obj({
+            "authenticated": {"type": "boolean"}, "user": {"allOf": [_ref("AuthUser")], "nullable": True},
+            "csrf_token": _s(),
+        }),
+        "LoginRequest": _obj({"username": _s(), "password": _s(format="password")}, required=["username", "password"]),
+        "LoginResult": _obj({"user": _ref("AuthUser"), "csrf_token": _s()}),
+        "SignedOut": _obj({"signed_out": {"type": "boolean"}}),
         "HistoryEntry": _obj({
-            "user": _s(nullable=True), "query": _s(nullable=True), "filters": {"type": "object"}, "sort": _s(),
+            "query": _s(nullable=True), "filters": {"type": "object"}, "sort": _s(),
             "page": _i(), "hits": _i(), "took_ms": _i(), "created_at": _s(format="date-time"),
         }),
         "HistoryList": _obj({"items": _arr(_ref("HistoryEntry"))}),
@@ -203,7 +215,21 @@ def _paths(cfg: Mapping[str, Any]) -> dict[str, Any]:
         "X-Total-Hits": {"schema": _i(), "description": "Exact number of matching events"},
         "X-Export-Truncated": {"schema": _s(), "description": "'true' when more events match than were exported"},
     }
-    return {
+    paths = {
+        "/api/v1/auth/session": {"get": _op("Authentication", "Who is signed in, and the CSRF token to use", {
+            "200": _json("The current session (user is null when nobody is signed in)", _ref("AuthSession")),
+        }, description="Also starts the session cookie, so a script can call it first to obtain a token for the login request.")},
+        "/api/v1/auth/login": {"post": _op("Authentication", "Sign in; sets the session cookie", {
+            "200": _json("Signed in. Use the returned token as X-CSRF-Token from now on", _ref("LoginResult")),
+            "400": _bad("Send JSON with string fields 'username' and 'password'"),
+            "401": _error("Wrong credentials, or the account is disabled (one answer for every cause)", "Unauthorized",
+                          "Invalid username or password"),
+            "503": _unavailable("Sign-in service unavailable"),
+        }, requestBody={"required": True, "content": {"application/json": {"schema": _ref("LoginRequest")}}},
+            description="Accounts are created by an operator with the `flask users` commands; there is no sign-up.")},
+        "/api/v1/auth/logout": {"post": _op("Authentication", "Sign out", {
+            "200": _json("The session is ended", _ref("SignedOut")),
+        })},
         "/health": {"get": _op("Health", "Status of every dependency", {
             "200": _json("healthy, or degraded (Redis or Logstash impaired)", _ref("Health")),
             "503": _json("down: Elasticsearch or MongoDB is unavailable", _ref("Health")),
@@ -265,6 +291,32 @@ def _paths(cfg: Mapping[str, Any]) -> dict[str, Any]:
             description="Success rate, successes, failures, outcomes and failing IPs count authentication events only. "
                         "Cached for 30 seconds. If only MongoDB is down the file counts are null, with a warning.")},
     }
+    return _secure(paths)
+
+
+# Endpoints that work without a session. Everything else needs one, and its role must hold the permission (access.py).
+PUBLIC_OPERATIONS = {("/health", "get"), ("/api/v1/auth/session", "get"), ("/api/v1/auth/login", "post")}
+CSRF_HEADER_PARAM = {
+    "name": "X-CSRF-Token", "in": "header", "required": True, "schema": _s(),
+    "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+}
+
+
+def _secure(paths: dict[str, Any]) -> dict[str, Any]:
+    unauthorized = _error("Not signed in, or the session expired", "Unauthorized", "Sign in required")
+    forbidden = _error("The role lacks the permission, or the CSRF token is missing or invalid", "Forbidden",
+                       "Your role does not allow this action")
+    for path, item in paths.items():
+        for method, op in item.items():
+            public = (path, method) in PUBLIC_OPERATIONS
+            op["security"] = [] if public else [{"sessionCookie": []}]
+            if not public:
+                op["responses"]["401"] = unauthorized
+            if not public or method == "post":
+                op["responses"]["403"] = forbidden
+            if method == "post":
+                op.setdefault("parameters", []).append(CSRF_HEADER_PARAM)
+    return paths
 
 
 def build_spec(cfg: Mapping[str, Any]) -> dict[str, Any]:
@@ -275,16 +327,24 @@ def build_spec(cfg: Mapping[str, Any]) -> dict[str, Any]:
             "version": "1.0.0",
             "description": (
                 "Authentication-log monitoring (Scenario C).\n\n"
-                "**Authentication:** none yet. Every endpoint is open; login and roles arrive with SCRUM-32, so no endpoint "
-                "returns 401 or 403 today.\n\n"
+                "**Authentication:** every endpoint except `/health`, the documentation and the sign-in calls needs a session. "
+                "Sign in with `POST /api/v1/auth/login` (session cookie, valid 8 hours) and send the returned token as "
+                "`X-CSRF-Token` on every POST. Without a session the answer is 401; with a role that lacks the permission, "
+                "or without a valid CSRF token, it is 403. Roles: `admin` manages alert rules and can do everything; "
+                "`analyst` investigates incidents, reads and exports logs and imports files; `auditor` reads and exports "
+                "only. Search history is private to its owner.\n\n"
                 "**Rate limiting:** none yet (SCRUM-33), so no endpoint returns 429 today.\n\n"
                 "**Errors** are JSON `{error, detail}`. **Pagination:** `page` (and `page_size` for uploads); "
                 "`/api/v1/logs` has a fixed page size of 50 and stops at 10,000 results."
             ),
         },
-        "tags": [{"name": n} for n in ("Files", "Logs", "Stats", "Search history", "Health")],
+        "tags": [{"name": n} for n in ("Authentication", "Files", "Logs", "Stats", "Search history", "Health")],
         "paths": _paths(cfg),
-        "components": {"schemas": _schemas()},
+        "components": {
+            "schemas": _schemas(),
+            "securitySchemes": {"sessionCookie": {"type": "apiKey", "in": "cookie", "name": "session"}},
+        },
+        "security": [{"sessionCookie": []}],
     }
 
 

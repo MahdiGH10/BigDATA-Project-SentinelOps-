@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="{% block color_scheme %}light{% endblock %}">
+  {% if current_user.is_authenticated %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endif %}
   <link rel="icon" href="data:,">  <!-- no favicon: avoids a 404 on every page -->
   <title>{% block title %}Accueil{% endblock %} · SentinelOps</title>
   <script src="https://cdn.tailwindcss.com/3.4.10"></script>
@@ -14,17 +15,27 @@
   <a href="#contenu" class="skip-link">Aller au contenu</a>
 
   <header class="flex items-center gap-3 h-14 px-4 bg-[#112a3d] text-white">
+    {% if current_user.is_authenticated %}
     <button type="button" id="menu-toggle" class="lg:hidden rounded px-2 py-1 border border-white/30"
             aria-controls="sidebar" aria-expanded="false" aria-label="Ouvrir le menu">&#9776;</button>
+    {% endif %}
     <a href="{{ url_for('pages.index') }}" class="font-bold tracking-wide whitespace-nowrap">
       {% block brand %}
       <span class="text-teal-200">S / O</span><span class="ml-4 text-sm hidden sm:inline">SENTINELOPS</span>
       {% endblock %}
     </a>
     <a id="health-indicator" href="/health" class="ml-auto text-xs font-semibold text-slate-300" aria-live="polite">&#9679; ELK …</a>
+    {% if current_user.is_authenticated %}
+    <form method="post" action="{{ url_for('auth.logout') }}" class="flex items-center gap-2 text-xs">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <span class="text-slate-300" title="Rôle : {{ current_user.role }}">{{ current_user.username }} · {{ current_user.role }}</span>
+      <button type="submit" class="rounded px-2 py-1 border border-white/30 hover:bg-white/10">Se déconnecter</button>
+    </form>
+    {% endif %}
   </header>
 
   <div class="flex flex-1 min-w-0">
+    {% if current_user.is_authenticated %}
     <nav id="sidebar" class="hidden lg:block w-52 shrink-0 bg-[#172d3b] text-slate-300 p-3" aria-label="Menu principal">
       <ul class="space-y-1">
         {% for item in nav %}
@@ -37,6 +48,7 @@
         <li><a href="/apidocs" class="block rounded-lg px-3 py-2 hover:bg-white/10">API &#8599;</a></li>
       </ul>
     </nav>
+    {% endif %}
 
     <main id="contenu" class="flex-1 min-w-0 p-4 lg:p-6">
       <nav aria-label="Fil d'Ariane" class="text-xs text-slate-500 mb-2">

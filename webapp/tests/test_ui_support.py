@@ -6,8 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from fakes import FakeCollection
-from fakes import FakeHistory, FakeSearchES, hit
+from fakes import FakeCollection, FakeHistory, FakeSearchES, hit, signed_in
 
 from app import create_app
 from app.config import Config
@@ -26,7 +25,7 @@ def files(monkeypatch):
     for i, (name, size, status) in enumerate([("b.csv", 30, "indexed"), ("c.txt", 10, "failed"), ("a.jsonl", 20, "indexed")]):
         col.docs.append({"file_id": f"{i:032x}", "original_name": name, "size_bytes": size, "status": status,
                          "rows_total": 100 - i, "created_at": T0 + timedelta(days=i)})
-    return create_app(type("Cfg", (Config,), {"TESTING": True})).test_client()
+    return signed_in(create_app(type("Cfg", (Config,), {"TESTING": True})).test_client(), monkeypatch)
 
 
 def names(client, query=""):
@@ -70,7 +69,8 @@ def logs(monkeypatch):
     es.hits = [hit(1)]
     monkeypatch.setattr(search_mod, "es", lambda: es)
     monkeypatch.setattr(search_mod, "mongo", lambda: {"search_history": history})
-    return create_app(type("Cfg", (Config,), {"TESTING": True, "HISTORY_ASYNC": False})).test_client(), history
+    client = create_app(type("Cfg", (Config,), {"TESTING": True, "HISTORY_ASYNC": False})).test_client()
+    return signed_in(client, monkeypatch), history
 
 
 def test_record_false_leaves_no_trace_in_the_history(logs):
@@ -112,3 +112,14 @@ def test_generator_produces_every_level_deterministically():
 
     result = validate_stream(io.BytesIO(buffer.getvalue().encode()), "txt")
     assert result.rows_invalid == 0
+
+
+# ---- sign-in support in the browser code (SCRUM-32) ------------------------------------------------------------------
+def test_every_script_that_writes_sends_the_csrf_token():
+    js = Path(__file__).resolve().parents[1] / "app" / "static" / "js"
+    common, upload = (js / "common.js").read_text(), (js / "upload.js").read_text()
+    assert 'headers.set("X-CSRF-Token"' in common and "csrf-token" in common  # every SO.api write
+    assert 'setRequestHeader("X-CSRF-Token"' in upload                       # the upload uses XMLHttpRequest, not SO.api
+    assert "/login?next=" in common                                         # a 401 returns to the sign-in page
+    writers = [f.name for f in js.glob("*.js") if "method:" in f.read_text() or "XMLHttpRequest" in f.read_text()]
+    assert sorted(writers) == ["upload.js"], "a new script writes to the API: check that it sends the CSRF token"
