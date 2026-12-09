@@ -1,6 +1,7 @@
 """Verify that the raw Kafka topic buffers events while the normalizer is down."""
 
 import json
+import re
 import time
 from pathlib import Path
 from urllib.request import urlopen
@@ -85,10 +86,12 @@ def main():
             raise RuntimeError("Raw replay changed the Elasticsearch document IDs")
         print(f"Recovered and replayed {COUNT} raw records with zero duplicate documents.", flush=True)
 
-        simulate(1)
-        acknowledged = time.monotonic()
+        output = simulate(1)
+        match = re.search(r"Last Kafka acknowledgement: ([0-9.]+)", output)
+        if match is None:
+            raise RuntimeError(f"The simulator did not report Kafka acknowledgement: {output}")
         wait_for(lambda: len(indexed()) == COUNT + 1)
-        lag = time.monotonic() - acknowledged
+        lag = time.time() - float(match[1])
         print(f"Live probe: Kafka acknowledgement to Elasticsearch search observation: {lag:.2f} s.", flush=True)
         check_kibana()
         print("Verified the application's recent authentication dashboard embed.", flush=True)

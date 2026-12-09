@@ -33,7 +33,10 @@ def _sender(host: str, port: int, bootstrap: str | None):
         "bootstrap.servers": bootstrap, "enable.idempotence": True, "message.timeout.ms": 10000,
     })
 
+    last_ack = None
+
     def send(item: dict) -> None:
+        nonlocal last_ack
         errors = []
 
         def on_delivery(error, _message):
@@ -48,7 +51,13 @@ def _sender(host: str, port: int, bootstrap: str | None):
         if pending or errors:
             raise OSError(f"Kafka did not acknowledge an event: {errors[0] if errors else 'timeout'}")
 
-    yield send
+        last_ack = time.time()
+
+    try:
+        yield send
+    finally:
+        if last_ack is not None:
+            log.info("Last Kafka acknowledgement: %.6f", last_ack)
 
 
 def run(host: str, port: int, scenarios: list[str], rate: float, duration: float | None, seed: int,
