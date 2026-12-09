@@ -3,7 +3,7 @@ import json
 from datetime import UTC, datetime
 from ipaddress import IPv6Address
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -17,6 +17,11 @@ EXPORT = Path("kibana/exports/security-dashboards.ndjson")
 def get(path):
     with urlopen(BASE + path, timeout=10) as response:
         return json.load(response)
+
+
+def get_html(path):
+    with urlopen(BASE + path, timeout=10) as response:
+        return response.read().decode()
 
 
 def upload(marker, ip, timestamp):
@@ -45,7 +50,7 @@ with MongoClient(os.environ['MONGO_URL']) as client:
     scores = list(db.ml_shadow_scores.find(query))
     print(json.dumps({
         'scores': scores,
-        'incidents': db.incidents.count_documents(query),
+        'incidents': list(db.incidents.find(query, {'event_ids': 1})),
         'blocks': db.blocked_ips.count_documents(query),
     }, default=str))
 """
@@ -60,10 +65,26 @@ def check_kibana():
     ))
     if not imported["success"]:
         raise RuntimeError(f"Kibana import failed: {imported}")
-    with urlopen(BASE + "/kibana", timeout=10) as response:
-        html = response.read().decode()
+    html = get_html("/kibana")
     if "sentinelops-security-authentication" not in html or f"{KIBANA}/app/dashboards" not in html:
         raise RuntimeError("The app did not render the imported authentication dashboard embed")
+
+
+def check_incident_views(ip, incident):
+    incident_path = "/incidents/" + quote(incident["_id"], safe=":")
+    inbox = get_html("/incidents")
+    if incident_path not in inbox or ip not in inbox:
+        raise RuntimeError("The worker incident is missing from the inbox")
+    evidence = get_html(incident_path)
+    ids = incident["event_ids"]
+    if len(ids) != 5 or len(set(ids)) != 5:
+        raise RuntimeError(f"Expected five distinct evidence IDs: {ids}")
+    for event_id in ids:
+        path = "/api/v1/logs/" + quote(event_id, safe="")
+        if path not in evidence:
+            raise RuntimeError(f"The investigation page did not link evidence {event_id}")
+        if get(path)["source"]["ip"] != ip:
+            raise RuntimeError(f"Evidence {event_id} does not belong to the tested source")
 
 
 def main():
@@ -91,7 +112,7 @@ def main():
         if meta["rows_indexed"] != 5 or meta["rows_rejected"]:
             raise RuntimeError(f"Unexpected upload metadata: {meta}")
         result = stored(ip)
-        if result["incidents"] != 1 or result["blocks"] != 1 or not result["scores"]:
+        if len(result["incidents"]) != 1 or result["blocks"] != 1 or not result["scores"]:
             return None
         if len(result["scores"]) != 1:
             raise RuntimeError(f"Unexpected score count: {result}")
@@ -104,15 +125,16 @@ def main():
     compose("restart", "ml-shadow")
     wait_for(lambda: "Scored" in compose("logs", "--since", restarted_at, "ml-shadow") and ready())
     final = stored(ip)
-    if len(final["scores"]) != 1 or final["scores"][0]["_id"] != initial["_id"] or final["incidents"] != 1:
+    if len(final["scores"]) != 1 or final["scores"][0]["_id"] != initial["_id"] or len(final["incidents"]) != 1:
         raise RuntimeError(f"Unexpected state after scorer restart: {final}")
     get("/api/v1/stats?days=7")
     if not get("/api/v1/stats?days=7")["cached"]:
         raise RuntimeError("The second stats request did not hit Redis")
+    check_incident_views(ip, final["incidents"][0])
     check_kibana()
     print("CSV: 5 indexed rows. TCP: 1 indexed row. One rule incident and simulated block.")
     print("Shadow score: one document after restart, with features [6, 5, 5/6, 5].")
-    print("Redis stats cache hit and Kibana dashboard embed verified.")
+    print("Incident inbox, five evidence links, Redis cache hit and Kibana embed verified.")
 
 
 if __name__ == "__main__":
