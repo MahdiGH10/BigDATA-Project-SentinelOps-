@@ -6,6 +6,13 @@ on:
     paths:
       - ".github/workflows/ml-shadow.yml"
       - "compose/ml-shadow.yml"
+      - "compose/kafka.yml"
+      - "compose/detection.yml"
+      - "docker-compose.yml"
+      - "elk/**"
+      - "kibana/exports/**"
+      - "webapp/**"
+      - "worker/**"
       - "ml/**"
       - "scripts/check_shadow_pipeline.py"
       - "scripts/evaluate_auth_ml.py"
