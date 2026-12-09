@@ -170,9 +170,9 @@ def _schemas() -> dict[str, Any]:
 # ---- paths ------------------------------------------------------------------------------------------------
 def _search_params(cfg: Mapping[str, Any], *, with_page: bool) -> list[dict[str, Any]]:
     days, longest = cfg["LOGS_DEFAULT_WINDOW_DAYS"], cfg["LOGS_MAX_WINDOW_DAYS"]
-    sorts = [prefix + name for name in SORTS for prefix in ("", "-")]
+    sorts = ["relevance"] + [prefix + name for name in SORTS for prefix in ("", "-")]
     params = [
-        _query("q", _s(maxLength=Q_MAX_LEN), "Free text over message, user, service, host and URL path (all words)",
+        _query("q", _s(maxLength=Q_MAX_LEN), "Free text over message, user, service, host and URL path. Plain words allow message typos and a final prefix. Explicit query syntax is preserved.",
                "invalid password"),
         _query("level", _s(), f"Comma-separated: {', '.join(LEVELS)} (WARNING = WARN)", "WARN,ERROR"),
         _query("service", _s(), "Comma-separated service names, at most 10", "ssh"),
@@ -183,7 +183,7 @@ def _search_params(cfg: Mapping[str, Any], *, with_page: bool) -> list[dict[str,
         _query("user", _s(maxLength=64), "Exact user name", "alice"),
         _query("outcome", _s(enum=list(OUTCOMES)), "Authentication outcome"),
         _query("file_id", _s(pattern="^[0-9a-f]{32}$"), "Only events from one uploaded file", FILE_ID),
-        _query("sort", _s(enum=sorts, default="-timestamp"), "'-' means descending"),
+        _query("sort", _s(enum=sorts), "Defaults to relevance for plain text and -timestamp otherwise. A leading minus means descending for field sorts."),
     ]
     if with_page:
         params.append(_query("page", _i(minimum=1, maximum=MAX_PAGE, default=1),
@@ -246,7 +246,7 @@ def _paths(cfg: Mapping[str, Any]) -> dict[str, Any]:
         "/api/v1/logs/export": {"get": _op("Logs", "Export matching events as CSV", {
             "200": {"description": f"CSV, at most {cfg['LOGS_EXPORT_MAX_ROWS']} rows", "headers": csv_headers,
                     "content": {"text/csv": {"schema": _s(), "example": ",".join(CSV_COLUMNS) + "\n"}}},
-            "400": _bad("'sort' must be one of timestamp, level, service (optionally prefixed with '-')"), "503": es_down,
+            "400": _bad("'sort' must be relevance or one of timestamp, level, service (optionally prefixed with '-')"), "503": es_down,
         }, parameters=_search_params(cfg, with_page=False),
             description="Cells starting with = + - @ are prefixed with a quote so spreadsheets never execute them.")},
         "/api/v1/logs/{log_id}": {"get": _op("Logs", "One event", {
