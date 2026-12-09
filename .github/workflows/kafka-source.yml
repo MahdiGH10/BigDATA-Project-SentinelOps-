@@ -1,0 +1,47 @@
+name: Kafka live source
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/kafka-source.yml"
+      - "compose/kafka.yml"
+      - "docker-compose.yml"
+      - "elk/**"
+      - "kibana/exports/**"
+      - "scripts/Dockerfile"
+      - "scripts/check_kafka_source.py"
+      - "scripts/check_kafka_recovery.py"
+      - "scripts/simulator/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WEB_PORT: "18063"
+      KIBANA_PORT: "15663"
+      ES_HEAP: 512m
+      LS_HEAP: 512m
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated stack and build simulator
+        run: |
+          mkdir -p data/staging data/watch/{csv,json,txt}
+          sudo chown 1000:1000 data/staging data/watch/{csv,json,txt}
+          dc=(docker compose -p sentinelops-kafka-source-check --env-file .env.example
+            -f docker-compose.yml -f compose/kafka.yml)
+          "${dc[@]}" up -d --build --wait --wait-timeout 300 logstash logstash-indexer webapp kibana
+          "${dc[@]}" --profile sim build sim
+      - name: Verify raw Kafka buffering, replay and dashboard wiring
+        run: python3 scripts/check_kafka_source.py
+      - name: Print pipeline logs on failure
+        if: failure()
+        run: |
+          docker compose -p sentinelops-kafka-source-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml \
+            logs --tail 80 kafka kafka-init logstash logstash-indexer elasticsearch kibana webapp
