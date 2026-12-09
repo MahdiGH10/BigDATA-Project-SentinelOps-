@@ -2,13 +2,14 @@ name: Auth detection
 
 on:
   pull_request:
-    branches: [develop, feat/SCRUM-57-kafka-replay]
+    branches: [develop, feat/SCRUM-57-kafka-replay, feat/SCRUM-58-worker-integration]
     paths:
       - ".github/workflows/auth-detection.yml"
       - "compose/*.yml"
       - "docker-compose.yml"
       - "scripts/check_auth_detection.py"
       - "worker/**"
+      - "elk/logstash/pipeline/90-normalize.conf"
   workflow_dispatch:
 
 permissions:
@@ -18,6 +19,8 @@ jobs:
   detection:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    env:
+      ALLOWED_COUNTRIES: TN
     steps:
       - uses: actions/checkout@v4
       - name: Run rule unit tests

@@ -52,7 +52,7 @@ import json, os, sys
 from pymongo import MongoClient
 with MongoClient(os.environ['MONGO_URL'], serverSelectionTimeoutMS=5000) as client:
     records = client[os.environ['MONGO_DB']][sys.argv[2]].find(
-        {'source_ip': sys.argv[1]}, {'event_ids': 1, 'simulated': 1, 'status': 1, 'incident_id': 1}
+        {'source_ip': sys.argv[1]}, {'event_ids': 1, 'simulated': 1, 'status': 1, 'incident_id': 1, 'country': 1, 'severity': 1}
     )
     print(json.dumps(list(records)))
 """
@@ -95,7 +95,14 @@ def main() -> None:
         raise RuntimeError("Replaying four failures opened an incident")
 
     fifth = event(4)
-    send([fifth, event(5)])
+    # Feed the worker a synthetic already-enriched record. Logstash's GeoIP
+    # lookup is a separate pipeline concern.
+    country_ip = "8.8.8.8"
+    remote_login = event(20, outcome="success", address=country_ip)
+    remote_login["source"]["geo"] = {"country_iso_code": "US"}
+    allowed_login = event(21, outcome="success", address=country_ip)
+    allowed_login["source"]["geo"] = {"country_iso_code": "TN"}
+    send([fifth, event(5), remote_login, allowed_login])
     finish = end_offset()
     wait_for_commit(finish)
     initial = records_for_ip(ip)
@@ -107,10 +114,18 @@ def main() -> None:
     if blocks != [{"_id": initial[0]["_id"], "incident_id": initial[0]["_id"], "simulated": True}]:
         raise RuntimeError(f"Expected one simulated block linked to the incident, got {blocks}")
 
+    country_incidents = records_for_ip(country_ip)
+    if len(country_incidents) != 1 or (
+        country_incidents[0]["country"], country_incidents[0]["severity"], country_incidents[0]["event_ids"]
+    ) != ("US", "high", [remote_login["event"]["id"]]):
+        raise RuntimeError(f"Expected one disallowed-country incident, got {country_incidents}")
+
     replay_from(start)
     wait_for_commit(finish)
     if records_for_ip(ip) != initial:
         raise RuntimeError("The incident changed after replay")
+    if records_for_ip(country_ip) != country_incidents:
+        raise RuntimeError("The disallowed-country incident changed after replay")
     if records_for_ip(ip, "blocked_ips") != blocks:
         raise RuntimeError("The simulated block changed after replay")
     print("One simulated block, one simulated incident, five unique evidence IDs, zero duplicate incidents after two replays.")
