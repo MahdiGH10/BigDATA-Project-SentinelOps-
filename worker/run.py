@@ -6,7 +6,7 @@ import signal
 from datetime import UTC, datetime
 
 from confluent_kafka import Consumer, KafkaException
-from detection import RULE, Detection, parse_failure
+from detection import COUNTRY_RULE, RULE, Detection, parse_disallowed_country, parse_failure
 from pymongo import MongoClient
 from pymongo.write_concern import WriteConcern
 
@@ -23,6 +23,11 @@ def main() -> None:
 
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
+
+    allowed = frozenset(value.strip().upper() for value in os.getenv("ALLOWED_COUNTRIES", "").split(",")
+                        if value.strip())
+    if any(len(value) != 2 or not value.isascii() or not value.isalpha() for value in allowed):
+        raise ValueError("ALLOWED_COUNTRIES must contain two-letter country codes")
 
     with MongoClient(os.environ["MONGO_URL"], serverSelectionTimeoutMS=5000) as mongo:
         db = mongo.get_database(os.environ["MONGO_DB"], write_concern=WriteConcern(w=1, j=True))
@@ -47,9 +52,13 @@ def main() -> None:
                 except (UnicodeDecodeError, json.JSONDecodeError):
                     LOG.warning("Invalid JSON at partition %s offset %s", message.partition(), message.offset())
                     payload = None
+                now = datetime.now(UTC)
                 failure = parse_failure(payload)
-                if failure and detection.record(failure, now=datetime.now(UTC)):
+                if failure and detection.record(failure, now=now):
                     LOG.info("Recorded simulated incident for rule %s", RULE)
+                country_login = parse_disallowed_country(payload, allowed)
+                if country_login and detection.record_country(*country_login, now=now):
+                    LOG.info("Recorded incident for rule %s", COUNTRY_RULE)
                 # Commit after persistence. A crash between the write and this
                 # commit leads to replay, which is safe for both Mongo collections.
                 for partition in consumer.commit(message=message, asynchronous=False):
