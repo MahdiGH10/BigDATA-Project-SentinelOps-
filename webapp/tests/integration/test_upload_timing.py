@@ -8,6 +8,7 @@ import re
 import time
 from datetime import UTC, datetime
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -23,12 +24,12 @@ def request(path, *, data=None, headers=None):
         return response.status, json.load(response)
 
 
-def upload(fmt, rows):
+def upload(fmt, rows, *, messages=None):
     boundary = uuid4().hex
     filename = f"timing-{boundary}.{fmt}"
     ts = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     records = [[ts, "WARN", "timing", "lab", "login", "failure", "192.0.2.26",
-                f"user{i}", "443", "/login", filename] for i in range(rows)]
+                f"user{i}", "443", "/login", messages[i] if messages else filename] for i in range(rows)]
     output = io.StringIO()
     if fmt == "csv":
         writer = csv.writer(output)
@@ -108,3 +109,24 @@ def test_reject_csv_with_wrong_header():
         request("/api/v1/files", data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
     with failure.value as response:
         assert response.status == 400 and "CSV header" in json.load(response)["detail"]
+
+
+def test_search_matches_typos_and_prefixes_with_exact_results_first():
+    exact = "gateway login success"
+    approximate = "gateway logon failure"
+    fixture = [approximate, exact, "database login success"]
+    file_id, start, _, _ = upload("csv", len(fixture), messages=fixture)
+
+    def find(**params):
+        query = urlencode({"file_id": file_id, "record": "false", **params})
+        return request(f"/api/v1/logs?{query}")
+
+    until(find, lambda result: result["total"] == len(fixture), start + 30)
+    _, plain = find(q="gateway login")
+    assert [item["message"] for item in plain["items"]] == [exact, approximate]
+    for q in ("gateway logn", "gateway logi"):
+        _, result = find(q=q)
+        assert exact in [item["message"] for item in result["items"]]
+        assert all("gateway" in item["message"] for item in result["items"])
+    assert find(q='"gateway logn"')[1]["total"] == 0
+    assert find(q="gateway login", ip="192.0.2.27")[1]["total"] == 0
