@@ -28,21 +28,14 @@ services:
   kafka-init:
     image: apache/kafka:3.9.1
     entrypoint:
-      - /opt/kafka/bin/kafka-topics.sh
-      - --bootstrap-server
-      - kafka:9092
-      - --create
-      - --if-not-exists
-      - --topic
-      - security-events.v1
-      - --partitions
-      - "1"
-      - --replication-factor
-      - "1"
-      - --config
-      - retention.ms=86400000
-      - --config
-      - retention.bytes=268435456
+      - /bin/bash
+      - -ec
+      - |
+        for topic in security-raw.v1 security-events.v1; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 \
+            --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1 \
+            --config retention.ms=86400000 --config retention.bytes=268435456
+        done
     depends_on:
       kafka: { condition: service_healthy }
     networks: [backend]
@@ -52,6 +45,8 @@ services:
       kafka-init: { condition: service_completed_successfully }
     volumes:
       - ./elk/logstash/kafka/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
+      - ./elk/logstash/kafka/raw-input.conf:/usr/share/logstash/kafka-input.conf:ro
+      - ./elk/logstash/kafka/raw-identity.conf:/usr/share/logstash/raw-identity.conf:ro
       - ./elk/logstash/kafka/publish.conf:/usr/share/logstash/publish.conf:ro
 
   logstash-indexer:

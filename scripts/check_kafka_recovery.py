@@ -38,8 +38,10 @@ def end_offset() -> int:
 
 def indexed(host: str) -> list[dict]:
     query = {"size": COUNT + 1, "version": True, "query": {"term": {"host.name": host}}}
+    # A new index can return 503 while its primary shard is starting.
     response = compose(
-        "exec", "-T", "elasticsearch", "curl", "-fsS",
+        "exec", "-T", "elasticsearch", "curl", "-fsS", "--retry", "4",
+        "--retry-max-time", "10", "--max-time", "5",
         "http://localhost:9200/security-logs-*/_search?allow_no_indices=true",
         "-H", "Content-Type: application/json", "-d", json.dumps(query),
     )

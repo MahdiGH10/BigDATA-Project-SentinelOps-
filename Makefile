@@ -76,3 +76,16 @@ sim:              ## files: make sim SCENARIO=brute_force,sqli ARGS="--count 200
 sim-stream:       ## live: make sim-stream SCENARIO=baseline,port_scan ARGS="--rate 5 --duration 60"
 	@mkdir -p data/sim
 	$(DC) --profile sim run --rm --build sim stream --scenario $(SCENARIO) $(ARGS)
+
+.PHONY: kafka-live-up kafka-live kafka-live-stop
+KAFKA_DC = $(DC) -f compose/kafka.yml -f compose/detection.yml
+
+kafka-live-up:    ## start the Kafka source, ELK and rule worker
+	$(KAFKA_DC) up -d --build --wait
+
+kafka-live:       ## send 10,000 synthetic events, two per second
+	@mkdir -p data/sim
+	$(KAFKA_DC) --profile sim run --rm --build --name sentinelops-live-producer sim stream --bootstrap-servers kafka:9092 --scenario $(SCENARIO) --rate 2 --count 10000 $(ARGS)
+
+kafka-live-stop:  ## stop the simulator and leave the pipeline running
+	docker stop sentinelops-live-producer
