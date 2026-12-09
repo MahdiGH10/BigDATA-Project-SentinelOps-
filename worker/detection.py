@@ -13,6 +13,7 @@ THRESHOLD = 5
 RULE = "failed-logins-per-ip"
 RETENTION = timedelta(hours=48)
 FUTURE_TOLERANCE = timedelta(minutes=5)
+COUNTRY_RULE = "login-from-disallowed-country"
 
 
 @dataclass(frozen=True)
@@ -22,14 +23,14 @@ class Failure:
     at: datetime
 
 
-def parse_failure(payload: object) -> Failure | None:
+def _parse_login(payload: object, outcome: str) -> Failure | None:
     if not isinstance(payload, dict):
         return None
     event, source = payload.get("event"), payload.get("source")
     if not isinstance(event, dict) or not isinstance(source, dict):
         return None
     if (event.get("category"), event.get("action"), event.get("outcome")) != (
-        "authentication", "login", "failure",
+        "authentication", "login", outcome,
     ):
         return None
     event_id, address, timestamp = event.get("id"), source.get("ip"), payload.get("@timestamp")
@@ -47,6 +48,24 @@ def parse_failure(payload: object) -> Failure | None:
     return Failure(event_id, address, at.astimezone(UTC))
 
 
+def parse_failure(payload: object) -> Failure | None:
+    return _parse_login(payload, "failure")
+
+
+def parse_disallowed_country(payload: object, allowed: frozenset[str]) -> tuple[Failure, str] | None:
+    if not allowed or not isinstance(payload, dict):
+        return None
+    login = _parse_login(payload, "success")
+    if login is None or not ip_address(login.ip).is_global:
+        return None
+    geo = payload["source"].get("geo")
+    country = geo.get("country_iso_code") if isinstance(geo, dict) else None
+    if not isinstance(country, str) or len(country) != 2 or not country.isascii() or not country.isalpha():
+        return None
+    country = country.upper()
+    return (login, country) if country not in allowed else None
+
+
 def window_start(at: datetime, seconds: int) -> datetime:
     epoch = int(at.timestamp())
     return datetime.fromtimestamp(epoch - epoch % seconds, tz=UTC)
@@ -58,6 +77,7 @@ class Detection:
             raise ValueError("DETECTION_WINDOW_SECONDS must be between 1 and 3600")
         self.windows = db["auth_detection_windows"]
         self.incidents = db["incidents"]
+        self.blocks = db["blocked_ips"]
         self.window_seconds = window_seconds
 
     def setup(self) -> None:
@@ -98,4 +118,35 @@ class Detection:
             }},
             upsert=True,
         )
+        self.blocks.update_one(
+            {"_id": key},
+            {"$setOnInsert": {
+                "source_ip": failure.ip,
+                "incident_id": key,
+                "simulated": True,
+                "recorded_at": now,
+            }},
+            upsert=True,
+        )
         return result.upserted_id is not None
+
+    def record_country(self, login: Failure, country: str, *, now: datetime) -> bool:
+        if not now - RETENTION <= login.at <= now + FUTURE_TOLERANCE:
+            return False
+        outcome = self.incidents.update_one(
+            {"_id": f"{COUNTRY_RULE}:{login.event_id}"},
+            {"$setOnInsert": {
+                "rule": COUNTRY_RULE,
+                "status": "open",
+                "severity": "high",
+                "simulated": False,
+                "source_ip": login.ip,
+                "country": country,
+                "window_start": login.at,
+                "window_end": login.at,
+                "event_ids": [login.event_id],
+                "created_at": now,
+            }},
+            upsert=True,
+        )
+        return outcome.upserted_id is not None
