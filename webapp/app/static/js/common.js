@@ -66,6 +66,11 @@ const SO = (() => {
     if (Number.isNaN(d.getTime())) return value ?? "—";
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   }
+  /** Monitoring pages label their times "UTC": show UTC, whatever the browser's timezone. */
+  function utc(value) {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? (value ?? "—") : `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  }
   const number = (value) => (value === null || value === undefined ? "—" : new Intl.NumberFormat("fr-FR").format(value));
   function bytes(value) {
     if (value === null || value === undefined) return "—";
@@ -93,15 +98,30 @@ const SO = (() => {
     indicator.title = Object.entries(data.dependencies).map(([name, s]) => `${name}: ${s}`).join(" · ");
   }
 
+  /** The alerting badge in the header: worst check of the alert pipeline and the number of open incidents. */
+  async function refreshAlerts() {
+    const badge = document.getElementById("alert-indicator");
+    if (!badge) return;
+    const { ok, data } = await api("/api/v1/alerts/health?summary=1");
+    const known = ok && ["ok", "warn", "fail", "off"].includes(data?.overall);
+    const state = known ? data.overall : "off";
+    const words = { ok: "OK", warn: "à surveiller", fail: "en panne", off: "inconnu" };
+    badge.className = badge.className.replace(/\bis-\w+/g, "").trim() + ` is-${state}`;
+    badge.textContent = known ? `● Alertes ${words[state]} · ${data.open_incidents} ouvert(s)` : "● Alertes ?";
+    badge.title = known ? (data.problems.join(" · ") || "Tous les contrôles sont au vert") : "État des alertes indisponible";
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
-    const toggle = document.getElementById("menu-toggle");
-    toggle.addEventListener("click", () => {
+    const toggle = document.getElementById("menu-toggle"); // absent before sign-in
+    toggle?.addEventListener("click", () => {
       const open = document.getElementById("sidebar").classList.toggle("hidden") === false;
       toggle.setAttribute("aria-expanded", String(open));
     });
     refreshHealth();
     setInterval(refreshHealth, 30000);
+    refreshAlerts();
+    setInterval(refreshAlerts, 30000);
   });
 
-  return { el, clear, api, csrfToken, notify, state, dateTime, number, bytes, levelBadge, statusBadge };
+  return { el, clear, api, csrfToken, notify, state, dateTime, utc, number, bytes, levelBadge, statusBadge };
 })();

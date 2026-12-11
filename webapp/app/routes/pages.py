@@ -30,6 +30,9 @@ KIBANA_PERIODS = {"15m": "15 min", "24h": "24 h", "7d": "7 jours", "30d": "30 jo
 NAV = [
     {"endpoint": "pages.index", "label": "Vue SOC"},
     {"endpoint": "pages.incidents", "label": "Incidents"},
+    {"endpoint": "alerts.alerts_page", "label": "Alertes"},
+    {"endpoint": "ml.ml_page", "label": "Modèle ML"},
+    {"endpoint": "reports.reports_page", "label": "Rapports"},
     {"endpoint": "pages.upload", "label": "Importer"},
     {"endpoint": "pages.search", "label": "Explorer"},
     {"endpoint": "pages.search_history", "label": "Historique"},

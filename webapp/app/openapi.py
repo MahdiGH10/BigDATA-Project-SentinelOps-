@@ -150,6 +150,56 @@ def _schemas() -> dict[str, Any]:
         "LoginRequest": _obj({"username": _s(), "password": _s(format="password")}, required=["username", "password"]),
         "LoginResult": _obj({"user": _ref("AuthUser"), "csrf_token": _s()}),
         "SignedOut": _obj({"signed_out": {"type": "boolean"}}),
+        "Check": _obj({"id": _s(), "label": _s(), "status": _s(enum=["ok", "warn", "fail", "off"]), "detail": _s()}),
+        "AlertHealth": _obj({
+            "generated_at": _s(format="date-time"), "overall": _s(enum=["ok", "warn", "fail", "off"]), "open_incidents": _i(),
+            "checks": _arr(_ref("Check")), "channels": {"type": "object"}, "notifications": {"type": "object"},
+            "coverage": {"type": "object"}, "todo": _arr({"type": "object"}),
+        }),
+        "AlertStats": _obj({
+            "window_days": _i(), "total": _i(), "by_status": {"type": "object"}, "by_severity": {"type": "object"},
+            "per_day": _arr({"type": "object"}), "top_rules": _arr({"type": "object"}), "mttr": {"type": "object"},
+            "mtta": {"type": "object"}, "unacknowledged_overdue": _i(),
+        }),
+        "Notification": _obj({
+            "id": _s(), "incident_id": _s(nullable=True), "channel": _s(enum=["email", "webhook"]), "rule": _s(), "severity": _s(),
+            "source_ip": _s(nullable=True), "status": _s(enum=["pending", "sending", "sent", "failed", "suppressed"]),
+            "attempts": _i(), "last_error": _s(nullable=True), "test": {"type": "boolean"}, "created_at": _s(format="date-time"),
+            "sent_at": _s(format="date-time", nullable=True), "next_attempt_at": _s(format="date-time", nullable=True),
+        }),
+        "NotificationList": _obj({"items": _arr(_ref("Notification"))}),
+        "NotificationAccepted": _obj({"id": _s(), "status": _s()}),
+        "Incident": _obj({
+            "id": _s(), "rule": _s(), "status": _s(enum=["open", "acknowledged", "resolved"]),
+            "severity": _s(enum=["low", "medium", "high", "critical"]), "source_ip": _s(), "created_at": _s(format="date-time"),
+            "timeline": _arr(_obj({"type": _s(enum=["acknowledged", "resolved", "comment"]), "by": _s(), "username": _s(),
+                                   "text": _s(), "at": _s(format="date-time")})),
+        }),
+        "IncidentList": _obj({"items": _arr(_ref("Incident"))}),
+        "IncidentNote": _obj({"note": _s(maxLength=2000)}),
+        "IncidentComment": _obj({"text": _s(maxLength=2000)}, required=["text"]),
+        "TestChannel": _obj({"channel": _s(enum=["email", "webhook"])}, required=["channel"]),
+        "MlOverview": _obj({
+            "generated_at": _s(format="date-time"), "range_hours": _i(), "verdict": {"type": "object"}, "checks": _arr(_ref("Check")),
+            "model": {"type": "object", "nullable": True}, "scorer": {"type": "object"}, "kpis": {"type": "object"},
+            "agreement": {"type": "object"}, "drift": _arr({"type": "object"}), "score_shift": {"type": "object"},
+            "timeline": _arr({"type": "object"}), "histogram": {"type": "object"}, "top": _arr({"type": "object"}),
+            "benchmark": {"type": "object", "nullable": True}, "coverage": {"type": "object"},
+        }),
+        "MlWindow": _obj({
+            "ip": _s(), "window_start": _s(format="date-time"), "window_end": _s(format="date-time"), "score": {"type": "number"},
+            "threshold": {"type": "number"}, "flagged": {"type": "boolean"}, "features": {"type": "object"},
+            "deviations": {"type": "object"}, "causes": _arr(_s()), "rule_incident": _s(nullable=True),
+            "context": _arr({"type": "object"}), "search": _s(),
+        }),
+        "ReportRequest": _obj({"kind": _s(enum=["daily", "monthly"]), "period": _s(description="YYYY-MM-DD or YYYY-MM (UTC)")},
+                              required=["kind", "period"]),
+        "ReportPreview": _obj({"figures": {"type": "object"}, "findings": _arr(_obj({"level": _s(), "text": _s()})),
+                               "fingerprint": _s()}),
+        "ReportHistory": _obj({"items": _arr(_obj({
+            "id": _s(), "report_id": _s(), "kind": _s(), "period": _s(), "label": _s(), "partial": {"type": "boolean"},
+            "created_at": _s(format="date-time"), "by": _s(), "role": _s(), "bytes": _i(), "pages": _i(), "sha256": _s(),
+        }))}),
         "HistoryEntry": _obj({
             "query": _s(nullable=True), "filters": {"type": "object"}, "sort": _s(),
             "page": _i(), "hits": _i(), "took_ms": _i(), "created_at": _s(format="date-time"),
@@ -291,7 +341,7 @@ def _paths(cfg: Mapping[str, Any]) -> dict[str, Any]:
             description="Success rate, successes, failures, outcomes and failing IPs count authentication events only. "
                         "Cached for 30 seconds. If only MongoDB is down the file counts are null, with a warning.")},
     }
-    return _secure(paths)
+    return _secure({**paths, **_monitoring_paths()})
 
 
 # Endpoints that work without a session. Everything else needs one, and its role must hold the permission (access.py).
@@ -319,6 +369,81 @@ def _secure(paths: dict[str, Any]) -> dict[str, Any]:
     return paths
 
 
+def _json_body(schema: str) -> dict[str, Any]:
+    return {"required": True, "content": {"application/json": {"schema": _ref(schema)}}}
+
+
+def _monitoring_paths() -> dict[str, Any]:
+    """Alerting, incidents, ML monitoring and reports."""
+    down = _unavailable("MongoDB is unavailable")
+    unknown = _error("Unknown incident", "Not Found", "Unknown incident")
+    conflict = _error("Someone else changed it first", "Conflict", "The incident is already resolved")
+    iid = _path("incident_id", "Incident id", "failed-logins-per-ip:300:1796817600:203.0.113.7")
+    limit = lambda top: _query("limit", _i(minimum=1, maximum=top, default=min(50, top)), "How many entries")
+    kind_period = [_query("kind", _s(enum=["daily", "monthly"]), "Report type", "monthly"),
+                   _query("period", _s(), "YYYY-MM-DD (daily) or YYYY-MM (monthly), UTC", "2026-11")]
+
+    def action(summary: str, body: str | None, description: str) -> dict[str, Any]:
+        extra: dict[str, Any] = {"parameters": [iid], "description": description}
+        if body:
+            extra["requestBody"] = _json_body(body)
+        return {"post": _op("Incidents", summary, {
+            "200": _json("The updated incident", _ref("Incident")), "400": _bad("'text' must not be empty"),
+            "404": unknown, "409": conflict, "503": down}, **extra)}
+
+    return {
+        "/api/v1/alerts/health": {"get": _op("Alerting", "Is alerting working? Checks, channels, delivery and what is missing", {
+            "200": _json("Full report, or with summary=1 only overall, open_incidents and problems", _ref("AlertHealth")),
+            "503": down}, parameters=[_query("summary", _s(enum=["1"]), "Small answer for the header badge")])},
+        "/api/v1/alerts/stats": {"get": _op("Alerting", "Incidents per day, top rules, MTTA and MTTR", {
+            "200": _json("Statistics for the period", _ref("AlertStats")), "400": _bad("'days' must be between 1 and 90"),
+            "503": down}, parameters=[_query("days", _i(minimum=1, maximum=90, default=30), "Days covered")])},
+        "/api/v1/alerts/notifications": {"get": _op("Alerting", "Recent notifications, newest first", {
+            "200": _json("Notifications", _ref("NotificationList")), "400": _bad("'limit' must be between 1 and 100"), "503": down},
+            parameters=[limit(100), _query("status", _s(enum=["pending", "sending", "sent", "failed", "suppressed"]), "Only this state")])},
+        "/api/v1/alerts/notifications/{notification_id}": {"get": _op("Alerting", "One notification (used to follow a test)", {
+            "200": _json("The notification", _ref("Notification")),
+            "404": _error("Unknown id", "Not Found", "Unknown notification"), "503": down},
+            parameters=[_path("notification_id", "Notification id", "test:email:1796817600000")])},
+        "/api/v1/alerts/notifications/test": {"post": _op("Alerting", "Send a test notification through the real delivery path", {
+            "202": _json("Queued for the notifier", _ref("NotificationAccepted")), "400": _bad("'channel' must be one of: email, webhook"),
+            "409": _error("The notifier is not running or the channel is not configured", "Conflict", "The webhook channel is not configured"),
+            "503": down}, requestBody=_json_body("TestChannel"), description="Administrators only.")},
+        "/api/v1/incidents": {"get": _op("Incidents", "Incidents, newest first", {
+            "200": _json("Incidents without their timeline", _ref("IncidentList")), "400": _bad("'limit' must be between 1 and 200"),
+            "503": down}, parameters=[limit(200), _query("status", _s(enum=["open", "acknowledged", "resolved"]), "Only this state"),
+                                      _query("severity", _s(enum=["low", "medium", "high", "critical"]), "Only this severity")])},
+        "/api/v1/incidents/{incident_id}": {"get": _op("Incidents", "One incident with its timeline", {
+            "200": _json("The incident", _ref("Incident")), "404": unknown, "503": down}, parameters=[iid])},
+        "/api/v1/incidents/{incident_id}/acknowledge": action("Take an open incident in charge", None,
+                                                              "Records who and when in the same update."),
+        "/api/v1/incidents/{incident_id}/resolve": action("Resolve an incident, with an optional note", "IncidentNote",
+                                                          "Allowed from open or acknowledged."),
+        "/api/v1/incidents/{incident_id}/comments": action("Add a comment to the timeline", "IncidentComment",
+                                                           "Allowed in every state; at most 500 timeline entries."),
+        "/api/v1/ml/overview": {"get": _op("ML monitoring", "Is the model doing its job? Verdict, checks, charts", {
+            "200": _json("Everything the monitoring page shows", _ref("MlOverview")), "400": _bad("'hours' must be between 1 and 168"),
+            "503": down}, parameters=[_query("hours", _i(minimum=1, maximum=168, default=24), "Period analysed")],
+            description="The model runs in shadow mode and creates no alert.")},
+        "/api/v1/ml/window": {"get": _op("ML monitoring", "Drill down into one scored window", {
+            "200": _json("The window, its neighbours and probable causes", _ref("MlWindow")),
+            "400": _bad("No scored window for this IP and start time"), "503": down},
+            parameters=[_query("ip", _s(), "Source IP", "203.0.113.7"),
+                        _query("start", _s(format="date-time"), "Window start (with timezone)", WHEN)])},
+        "/api/v1/reports": {"get": _op("Reports", "Reports generated so far (audit trail)", {
+            "200": _json("Newest first", _ref("ReportHistory")), "503": down})},
+        "/api/v1/reports/compliance/preview": {"get": _op("Reports", "The figures a report would contain", {
+            "200": _json("Figures, key findings and data fingerprint", _ref("ReportPreview")),
+            "400": _bad("For a monthly report 'period' must be a month YYYY-MM"),
+            "503": _unavailable("Elasticsearch is unavailable")}, parameters=kind_period)},
+        "/api/v1/reports/compliance": {"post": _op("Reports", "Generate the PDF report", {
+            "200": {"description": "The PDF (headers X-Report-Id, X-Report-SHA256, X-Report-Pages)",
+                    "content": {"application/pdf": {"schema": _s(format="binary")}}},
+            "400": _bad("The period has not started yet"), "503": _unavailable("Elasticsearch is unavailable")},
+            requestBody=_json_body("ReportRequest"), description="A partial or failed data source fails the report.")},
+    }
+
+
 def build_spec(cfg: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "openapi": "3.0.3",
@@ -338,7 +463,8 @@ def build_spec(cfg: Mapping[str, Any]) -> dict[str, Any]:
                 "`/api/v1/logs` has a fixed page size of 50 and stops at 10,000 results."
             ),
         },
-        "tags": [{"name": n} for n in ("Authentication", "Files", "Logs", "Stats", "Search history", "Health")],
+        "tags": [{"name": n} for n in ("Authentication", "Files", "Logs", "Stats", "Search history", "Alerting", "Incidents",
+                                       "ML monitoring", "Reports", "Health")],
         "paths": _paths(cfg),
         "components": {
             "schemas": _schemas(),

@@ -24,7 +24,8 @@
       <span class="text-teal-200">S / O</span><span class="ml-4 text-sm hidden sm:inline">SENTINELOPS</span>
       {% endblock %}
     </a>
-    <a id="health-indicator" href="/health" class="ml-auto text-xs font-semibold text-slate-300" aria-live="polite">&#9679; ELK …</a>
+    {% if can('alerts:read') %}<a id="alert-indicator" href="{{ url_for('alerts.alerts_page') }}" class="ml-auto text-xs font-semibold is-off" aria-live="polite">&#9679; Alertes …</a>{% endif %}
+    <a id="health-indicator" href="/health" class="{{ '' if can('alerts:read') else 'ml-auto ' }}text-xs font-semibold text-slate-300" aria-live="polite">&#9679; ELK …</a>
     {% if current_user.is_authenticated %}
     <form method="post" action="{{ url_for('auth.logout') }}" class="flex items-center gap-2 text-xs">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

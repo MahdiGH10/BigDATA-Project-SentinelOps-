@@ -14,6 +14,7 @@ from app.services.uploads import STATUSES
 REPO = Path(__file__).resolve().parents[2]
 DOCS_ROUTES = {"/apidocs", "/api/docs", "/api/openapi.json"}
 HTML_SIGN_IN = {"auth.login_page", "auth.login_submit", "auth.logout"}  # the form pages; the JSON twins are documented
+HTML_PAGES = {"alerts.alerts_page", "ml.ml_page", "reports.reports_page"}  # pages that live beside their API
 SPEC = build_spec(DOC_DEFAULTS)
 
 
@@ -28,7 +29,7 @@ def app_operations(app) -> set[tuple[str, str]]:
     ops = set()
     for rule in app.url_map.iter_rules():
         if (rule.endpoint == "static" or rule.endpoint.startswith("pages.") or rule.rule in DOCS_ROUTES
-                or rule.endpoint in HTML_SIGN_IN):
+                or rule.endpoint in HTML_SIGN_IN or rule.endpoint in HTML_PAGES):
             continue
         path = re.sub(r"<(?:\w+:)?(\w+)>", r"{\1}", rule.rule)
         ops |= {(path, method.lower()) for method in rule.methods - {"HEAD", "OPTIONS"}}

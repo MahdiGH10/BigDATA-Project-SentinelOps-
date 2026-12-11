@@ -128,7 +128,8 @@ def test_search_page_has_all_filters_results_detail_and_export(client):
 def test_history_page_and_menu(client):
     html = client.get("/history", headers=BROWSER).get_data(as_text=True)
     assert 'id="history-list"' in html and "js/history.js" in html
-    assert [item["label"] for item in NAV] == ["Vue SOC", "Incidents", "Importer", "Explorer", "Historique", "Kibana / ELK"]
+    assert [item["label"] for item in NAV] == ["Vue SOC", "Incidents", "Alertes", "Modèle ML", "Rapports", "Importer", "Explorer",
+                                               "Historique", "Kibana / ELK"]
     assert 'href="/search"' in client.get("/", headers=BROWSER).get_data(as_text=True)
 
 

@@ -21,6 +21,11 @@ ALL_PERMISSIONS = frozenset({
     "history:read",           # always the signed-in user's own searches, whatever the role
     "rules:read", "rules:write",
     "kibana:view",
+    "alerts:read",            # alert health, statistics and notification history
+    "alerts:test",            # send a test notification (it really reaches the configured channel)
+    "ml:read",                # the ML monitoring page and its data (the model creates no alert)
+    "reports:read",           # report page, figures preview and generation history
+    "reports:generate",       # produce a PDF report (recorded in the audit trail)
 })
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
@@ -29,12 +34,12 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     # Investigates: reads and exports logs, imports files, works incidents. Reads rules, cannot change them.
     ANALYST: frozenset({
         "stats:read", "logs:read", "logs:export", "uploads:read", "uploads:write",
-        "incidents:read", "incidents:write", "history:read", "rules:read", "kibana:view",
+        "incidents:read", "incidents:write", "history:read", "rules:read", "kibana:view", "alerts:read", "ml:read", "reports:read", "reports:generate",
     }),
     # Reads and exports authorised data for compliance. Changes nothing: no import, no incident update, no rule edit.
     AUDITOR: frozenset({
         "stats:read", "logs:read", "logs:export", "uploads:read",
-        "incidents:read", "history:read", "rules:read", "kibana:view",
+        "incidents:read", "history:read", "rules:read", "kibana:view", "alerts:read", "ml:read", "reports:read", "reports:generate",
     }),
 }
 
@@ -60,6 +65,24 @@ ENDPOINT_RULES: dict[str, str] = {
     "logs.export_logs": "logs:export",
     "logs.search_history": "history:read",
     "stats.stats": "stats:read",
+    "reports.reports_page": "reports:read",
+    "reports.generate": "reports:generate",
+    "reports.preview": "reports:read",
+    "reports.history": "reports:read",
+    "ml.ml_page": "ml:read",
+    "ml.overview": "ml:read",
+    "ml.window": "ml:read",
+    "alerts.alerts_page": "alerts:read",
+    "alerts.health": "alerts:read",
+    "alerts.stats": "alerts:read",
+    "alerts.notifications": "alerts:read",
+    "alerts.notification": "alerts:read",
+    "alerts.notification_test": "alerts:test",
+    "alerts.incident_list": "incidents:read",
+    "alerts.incident_get": "incidents:read",
+    "alerts.incident_acknowledge": "incidents:write",
+    "alerts.incident_resolve": "incidents:write",
+    "alerts.incident_comment": "incidents:write",
     # Sign-in and sign-out
     "auth.login_page": PUBLIC,
     "auth.login_submit": PUBLIC,

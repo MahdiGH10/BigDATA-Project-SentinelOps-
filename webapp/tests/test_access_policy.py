@@ -35,6 +35,13 @@ def test_policy_snapshot_changing_who_may_do_what_is_a_deliberate_edit_of_this_t
         "files.validate": "uploads:write", "files.create": "uploads:write", "files.list_files": "uploads:read",
         "files.get_file": "uploads:read", "logs.search_logs": "logs:read", "logs.get_one": "logs:read",
         "logs.export_logs": "logs:export", "logs.search_history": "history:read", "stats.stats": "stats:read",
+        "alerts.alerts_page": "alerts:read", "alerts.health": "alerts:read", "alerts.stats": "alerts:read",
+        "alerts.notifications": "alerts:read", "alerts.notification": "alerts:read", "alerts.notification_test": "alerts:test",
+        "alerts.incident_list": "incidents:read", "alerts.incident_get": "incidents:read",
+        "alerts.incident_acknowledge": "incidents:write", "alerts.incident_resolve": "incidents:write",
+        "alerts.incident_comment": "incidents:write", "ml.ml_page": "ml:read", "ml.overview": "ml:read", "ml.window": "ml:read",
+        "reports.reports_page": "reports:read", "reports.history": "reports:read", "reports.preview": "reports:read",
+        "reports.generate": "reports:generate",
         "auth.login_page": "public", "auth.login_submit": "public", "auth.logout": "authenticated",
         "auth.api_session": "public", "auth.api_login": "public", "auth.api_logout": "authenticated",
         "docs.swagger_ui": "public", "docs.docs_alias": "public", "docs.openapi_document": "public",
@@ -42,10 +49,10 @@ def test_policy_snapshot_changing_who_may_do_what_is_a_deliberate_edit_of_this_t
     }
     assert {role: sorted(perms) for role, perms in access.ROLE_PERMISSIONS.items()} == {
         "admin": sorted(access.ALL_PERMISSIONS),
-        "analyst": ["history:read", "incidents:read", "incidents:write", "kibana:view", "logs:export", "logs:read",
-                    "rules:read", "stats:read", "uploads:read", "uploads:write"],
-        "auditor": ["history:read", "incidents:read", "kibana:view", "logs:export", "logs:read", "rules:read",
-                    "stats:read", "uploads:read"],
+        "analyst": ["alerts:read", "history:read", "incidents:read", "incidents:write", "kibana:view", "logs:export", "logs:read",
+                    "ml:read", "reports:generate", "reports:read", "rules:read", "stats:read", "uploads:read", "uploads:write"],
+        "auditor": ["alerts:read", "history:read", "incidents:read", "kibana:view", "logs:export", "logs:read", "ml:read",
+                    "reports:generate", "reports:read", "rules:read", "stats:read", "uploads:read"],
     }
 
 
