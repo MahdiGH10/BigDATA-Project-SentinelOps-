@@ -21,10 +21,22 @@ jobs:
     timeout-minutes: 12
     env:
       ALLOWED_COUNTRIES: TN
+      MONGO_TEST_URL: mongodb://127.0.0.1:27998
+    services:
+      mongodb:
+        image: mongo:7
+        ports: ["27998:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1})'" --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
-      - name: Run rule unit tests
-        run: PYTHONPATH=worker python3 -m unittest discover -s worker/tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run worker unit tests (rules, notification outbox, heartbeats)
+        run: |
+          pip install pymongo==4.8.0
+          PYTHONPATH=worker python -m unittest discover -s worker/tests -v
       - name: Start the isolated worker stack
         run: |
           docker compose -p sentinelops-detection-check --env-file .env.example \

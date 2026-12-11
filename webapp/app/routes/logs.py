@@ -2,6 +2,7 @@
 from datetime import UTC, datetime
 
 from flask import Blueprint, Response, current_app, jsonify, request
+from flask_login import current_user
 
 from ..services.search import (
     BackendError,
@@ -37,7 +38,7 @@ def search_logs():
     except BackendError as exc:
         return _error(503, "Service Unavailable", str(exc))
     if params.page == 1 and params.record:  # page 1 = a new search; widgets and re-sorting pass record=false
-        save_history(params, result["total"], result["took_ms"])
+        save_history(params, result["total"], result["took_ms"], current_user.id)
     return jsonify(result)
 
 
@@ -77,6 +78,6 @@ def search_history():
     if not 1 <= limit <= 100:
         return _error(400, "Bad Request", "'limit' must be between 1 and 100")
     try:
-        return jsonify(items=list_history(limit))
+        return jsonify(items=list_history(limit, current_user.id))
     except BackendError as exc:
         return _error(503, "Service Unavailable", str(exc))

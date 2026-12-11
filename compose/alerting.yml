@@ -1,0 +1,45 @@
+# Notifications for incidents (Module G). Layer on the Kafka and detection files:
+#   docker compose -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml -f compose/alerting.yml up -d
+# Mailpit is a demo mail server: nothing leaves your machine. Its inbox is at http://127.0.0.1:8025 (this machine only).
+# Point NOTIFY_SMTP_* and NOTIFY_WEBHOOK_URL in .env at a real server or a Slack/Discord/Teams webhook for real use.
+services:
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  webhook-sink:
+    build: ./worker
+    restart: unless-stopped
+    command: ["python", "webhook_sink.py"]
+    networks: [backend]
+
+  alert-notifier:
+    build: ./worker
+    restart: unless-stopped
+    command: ["python", "notifier.py"]
+    environment:
+      MONGO_URL: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017/?authSource=admin
+      MONGO_DB: ${MONGO_DB:-sentinelops}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      NOTIFY_COOLDOWN_SECONDS: ${NOTIFY_COOLDOWN_SECONDS:-900}
+      NOTIFY_SMTP_HOST: ${NOTIFY_SMTP_HOST-mailpit}
+      NOTIFY_SMTP_PORT: ${NOTIFY_SMTP_PORT:-1025}
+      NOTIFY_SMTP_FROM: ${NOTIFY_SMTP_FROM:-sentinelops@localhost}
+      NOTIFY_SMTP_TO: ${NOTIFY_SMTP_TO:-soc@sentinelops.local}
+      NOTIFY_SMTP_USER: ${NOTIFY_SMTP_USER:-}
+      NOTIFY_SMTP_PASSWORD: ${NOTIFY_SMTP_PASSWORD:-}
+      NOTIFY_SMTP_STARTTLS: ${NOTIFY_SMTP_STARTTLS:-0}
+      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL-http://webhook-sink:9000/hook}
+      NOTIFY_WEBHOOK_FORMAT: ${NOTIFY_WEBHOOK_FORMAT:-generic}
+    depends_on:
+      mongodb: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+    networks: [backend]

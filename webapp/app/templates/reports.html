@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Rapports{% endblock %}
+{% block crumbs %}<li aria-hidden="true">/</li><li aria-current="page">Rapports</li>{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-semibold">Rapports de sécurité et de conformité</h1>
+<p class="text-sm text-slate-500 mb-3">Un PDF quotidien ou mensuel, en UTC, avec des chiffres agrégés uniquement (aucune ligne de journal). Chaque génération est enregistrée avec son empreinte.</p>
+
+<section class="card mb-3">
+  <form id="report-form" class="flex flex-wrap items-end gap-3" novalidate>
+    <label class="text-sm">Type
+      <select id="kind" class="field" style="width:auto"><option value="monthly">Mensuel</option><option value="daily">Quotidien</option></select></label>
+    <label class="text-sm" id="month-box">Mois
+      <input id="month" type="month" class="field" style="width:auto" value="{{ month }}" max="{{ month }}" required></label>
+    <label class="text-sm hidden" id="day-box">Jour
+      <input id="day" type="date" class="field" style="width:auto" value="{{ today }}" max="{{ today }}" required></label>
+    <button type="button" id="preview-button" class="btn btn-secondary">Aperçu des chiffres</button>
+    {% if can('reports:generate') %}<button type="submit" id="generate-button" class="btn btn-primary">Générer le PDF</button>{% endif %}
+  </form>
+  <p id="report-status" class="text-sm mt-2" role="status" aria-live="polite"></p>
+</section>
+
+<section class="card mb-3 hidden" id="preview" aria-live="polite">
+  <h2 class="card-title" id="preview-title">Aperçu</h2>
+  <div id="preview-kpis" class="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-6 mb-3"></div>
+  <ul id="preview-findings" class="text-sm space-y-1"></ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Rapports générés</h2>
+  <div class="table-wrap"><table class="w-full text-sm" id="history">
+    <thead><tr class="text-left"><th>Généré (UTC)</th><th>Type</th><th>Période</th><th>Par</th><th>Pages</th><th>Référence</th><th>SHA-256 du fichier</th></tr></thead>
+    <tbody></tbody></table></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/reports.js') }}"></script>{% endblock %}

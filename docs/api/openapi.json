@@ -1,6 +1,214 @@
 {
   "components": {
     "schemas": {
+      "AlertHealth": {
+        "additionalProperties": false,
+        "properties": {
+          "channels": {
+            "type": "object"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "notifications": {
+            "type": "object"
+          },
+          "open_incidents": {
+            "type": "integer"
+          },
+          "overall": {
+            "enum": [
+              "ok",
+              "warn",
+              "fail",
+              "off"
+            ],
+            "type": "string"
+          },
+          "todo": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "overall",
+          "open_incidents",
+          "checks",
+          "channels",
+          "notifications",
+          "coverage",
+          "todo"
+        ],
+        "type": "object"
+      },
+      "AlertStats": {
+        "additionalProperties": false,
+        "properties": {
+          "by_severity": {
+            "type": "object"
+          },
+          "by_status": {
+            "type": "object"
+          },
+          "mtta": {
+            "type": "object"
+          },
+          "mttr": {
+            "type": "object"
+          },
+          "per_day": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "top_rules": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "unacknowledged_overdue": {
+            "type": "integer"
+          },
+          "window_days": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "total",
+          "by_status",
+          "by_severity",
+          "per_day",
+          "top_rules",
+          "mttr",
+          "mtta",
+          "unacknowledged_overdue"
+        ],
+        "type": "object"
+      },
+      "AuthSession": {
+        "additionalProperties": false,
+        "properties": {
+          "authenticated": {
+            "type": "boolean"
+          },
+          "csrf_token": {
+            "type": "string"
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthUser"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "authenticated",
+          "user",
+          "csrf_token"
+        ],
+        "type": "object"
+      },
+      "AuthUser": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "enum": [
+                "alerts:read",
+                "alerts:test",
+                "history:read",
+                "incidents:read",
+                "incidents:write",
+                "kibana:view",
+                "logs:export",
+                "logs:read",
+                "ml:read",
+                "reports:generate",
+                "reports:read",
+                "rules:read",
+                "rules:write",
+                "stats:read",
+                "uploads:read",
+                "uploads:write"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "analyst",
+              "auditor"
+            ],
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "role",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "Check": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "warn",
+              "fail",
+              "off"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "status",
+          "detail"
+        ],
+        "type": "object"
+      },
       "Error": {
         "additionalProperties": false,
         "properties": {
@@ -272,14 +480,9 @@
           },
           "took_ms": {
             "type": "integer"
-          },
-          "user": {
-            "nullable": true,
-            "type": "string"
           }
         },
         "required": [
-          "user",
           "query",
           "filters",
           "sort",
@@ -302,6 +505,129 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "Incident": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "source_ip": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "acknowledged",
+              "resolved"
+            ],
+            "type": "string"
+          },
+          "timeline": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "acknowledged",
+                    "resolved",
+                    "comment"
+                  ],
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "by",
+                "username",
+                "text",
+                "at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "rule",
+          "status",
+          "severity",
+          "source_ip",
+          "created_at",
+          "timeline"
+        ],
+        "type": "object"
+      },
+      "IncidentComment": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "IncidentList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Incident"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "IncidentNote": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "note"
         ],
         "type": "object"
       },
@@ -358,6 +684,449 @@
         ],
         "type": "object"
       },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "type": "object"
+      },
+      "LoginResult": {
+        "additionalProperties": false,
+        "properties": {
+          "csrf_token": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUser"
+          }
+        },
+        "required": [
+          "user",
+          "csrf_token"
+        ],
+        "type": "object"
+      },
+      "MlOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "agreement": {
+            "type": "object"
+          },
+          "benchmark": {
+            "nullable": true,
+            "type": "object"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "coverage": {
+            "type": "object"
+          },
+          "drift": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "histogram": {
+            "type": "object"
+          },
+          "kpis": {
+            "type": "object"
+          },
+          "model": {
+            "nullable": true,
+            "type": "object"
+          },
+          "range_hours": {
+            "type": "integer"
+          },
+          "score_shift": {
+            "type": "object"
+          },
+          "scorer": {
+            "type": "object"
+          },
+          "timeline": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "top": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "verdict": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "generated_at",
+          "range_hours",
+          "verdict",
+          "checks",
+          "model",
+          "scorer",
+          "kpis",
+          "agreement",
+          "drift",
+          "score_shift",
+          "timeline",
+          "histogram",
+          "top",
+          "benchmark",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "MlWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "causes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "context": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "deviations": {
+            "type": "object"
+          },
+          "features": {
+            "type": "object"
+          },
+          "flagged": {
+            "type": "boolean"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "rule_incident": {
+            "nullable": true,
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          },
+          "search": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "window_end": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip",
+          "window_start",
+          "window_end",
+          "score",
+          "threshold",
+          "flagged",
+          "features",
+          "deviations",
+          "causes",
+          "rule_incident",
+          "context",
+          "search"
+        ],
+        "type": "object"
+      },
+      "Notification": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_log": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "error": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "ok",
+                "error"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "channel": {
+            "enum": [
+              "email",
+              "webhook"
+            ],
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "incident_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "last_error": {
+            "nullable": true,
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "source_ip": {
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "sending",
+              "sent",
+              "failed",
+              "suppressed"
+            ],
+            "type": "string"
+          },
+          "test": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "incident_id",
+          "channel",
+          "rule",
+          "severity",
+          "source_ip",
+          "status",
+          "attempts",
+          "last_error",
+          "test",
+          "created_at",
+          "attempt_log",
+          "sent_at",
+          "next_attempt_at"
+        ],
+        "type": "object"
+      },
+      "NotificationAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "NotificationList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ReportHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "by": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "created_at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "pages": {
+                  "type": "integer"
+                },
+                "partial": {
+                  "type": "boolean"
+                },
+                "period": {
+                  "type": "string"
+                },
+                "report_id": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "report_id",
+                "kind",
+                "period",
+                "label",
+                "partial",
+                "created_at",
+                "by",
+                "role",
+                "bytes",
+                "pages",
+                "sha256"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ReportPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "figures": {
+            "type": "object"
+          },
+          "findings": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "level": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "level",
+                "text"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "fingerprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "figures",
+          "findings",
+          "fingerprint"
+        ],
+        "type": "object"
+      },
+      "ReportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "daily",
+              "monthly"
+            ],
+            "type": "string"
+          },
+          "period": {
+            "description": "YYYY-MM-DD or YYYY-MM (UTC)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "period"
+        ],
+        "type": "object"
+      },
       "SearchResult": {
         "additionalProperties": false,
         "properties": {
@@ -390,6 +1159,18 @@
           "page_size",
           "took_ms",
           "window"
+        ],
+        "type": "object"
+      },
+      "SignedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "signed_out": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "signed_out"
         ],
         "type": "object"
       },
@@ -630,6 +1411,22 @@
         ],
         "type": "object"
       },
+      "TestChannel": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "webhook"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "type": "object"
+      },
       "Upload": {
         "additionalProperties": false,
         "properties": {
@@ -829,15 +1626,704 @@
         ],
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "sessionCookie": {
+        "in": "cookie",
+        "name": "session",
+        "type": "apiKey"
+      }
     }
   },
   "info": {
-    "description": "Authentication-log monitoring (Scenario C).\n\n**Authentication:** none yet. Every endpoint is open; login and roles arrive with SCRUM-32, so no endpoint returns 401 or 403 today.\n\n**Rate limiting:** none yet (SCRUM-33), so no endpoint returns 429 today.\n\n**Errors** are JSON `{error, detail}`. **Pagination:** `page` (and `page_size` for uploads); `/api/v1/logs` has a fixed page size of 50 and stops at 10,000 results.",
+    "description": "Authentication-log monitoring (Scenario C).\n\n**Authentication:** every endpoint except `/health`, the documentation and the sign-in calls needs a session. Sign in with `POST /api/v1/auth/login` (session cookie, valid 8 hours) and send the returned token as `X-CSRF-Token` on every POST. Without a session the answer is 401; with a role that lacks the permission, or without a valid CSRF token, it is 403. Roles: `admin` manages alert rules and can do everything; `analyst` investigates incidents, reads and exports logs and imports files; `auditor` reads and exports only. Search history is private to its owner.\n\n**Rate limiting:** none yet (SCRUM-33), so no endpoint returns 429 today.\n\n**Errors** are JSON `{error, detail}`. **Pagination:** `page` (and `page_size` for uploads); `/api/v1/logs` has a fixed page size of 50 and stops at 10,000 results.",
     "title": "SentinelOps API",
     "version": "1.0.0"
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/v1/alerts/health": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Small answer for the header badge",
+            "in": "query",
+            "name": "summary",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertHealth"
+                }
+              }
+            },
+            "description": "Full report, or with summary=1 only overall, open_incidents and problems"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Is alerting working? Checks, channels, delivery and what is missing",
+        "tags": [
+          "Alerting"
+        ]
+      }
+    },
+    "/api/v1/alerts/notifications": {
+      "get": {
+        "parameters": [
+          {
+            "description": "How many entries",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only this state",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "sending",
+                "sent",
+                "failed",
+                "suppressed"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            },
+            "description": "Notifications"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'limit' must be between 1 and 100",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Recent notifications, newest first",
+        "tags": [
+          "Alerting"
+        ]
+      }
+    },
+    "/api/v1/alerts/notifications/test": {
+      "post": {
+        "description": "Administrators only.",
+        "parameters": [
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestChannel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationAccepted"
+                }
+              }
+            },
+            "description": "Queued for the notifier"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'channel' must be one of: email, webhook",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "The webhook channel is not configured",
+                  "error": "Conflict"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The notifier is not running or the channel is not configured"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Send a test notification through the real delivery path",
+        "tags": [
+          "Alerting"
+        ]
+      }
+    },
+    "/api/v1/alerts/notifications/{notification_id}": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Notification id",
+            "example": "test:email:1796817600000",
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notification"
+                }
+              }
+            },
+            "description": "The notification"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Unknown notification",
+                  "error": "Not Found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown id"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "One notification (used to follow a test)",
+        "tags": [
+          "Alerting"
+        ]
+      }
+    },
+    "/api/v1/alerts/stats": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Days covered",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertStats"
+                }
+              }
+            },
+            "description": "Statistics for the period"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'days' must be between 1 and 90",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Incidents per day, top rules, MTTA and MTTR",
+        "tags": [
+          "Alerting"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "description": "Accounts are created by an operator with the `flask users` commands; there is no sign-up.",
+        "parameters": [
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResult"
+                }
+              }
+            },
+            "description": "Signed in. Use the returned token as X-CSRF-Token from now on"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Send JSON with string fields 'username' and 'password'",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Invalid username or password",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Wrong credentials, or the account is disabled (one answer for every cause)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign-in service unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [],
+        "summary": "Sign in; sets the session cookie",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "parameters": [
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedOut"
+                }
+              }
+            },
+            "description": "The session is ended"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Sign out",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "description": "Also starts the session cookie, so a script can call it first to obtain a token for the login request.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSession"
+                }
+              }
+            },
+            "description": "The current session (user is null when nobody is signed in)"
+          }
+        },
+        "security": [],
+        "summary": "Who is signed in, and the CSRF token to use",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
     "/api/v1/files": {
       "get": {
         "parameters": [
@@ -949,6 +2435,34 @@
             },
             "description": "Invalid input"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -964,6 +2478,11 @@
             "description": "A dependency is unavailable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "List uploads, newest first",
         "tags": [
           "Files"
@@ -971,6 +2490,17 @@
       },
       "post": {
         "description": "Bad rows inside an otherwise valid file are accepted and reported as warnings.",
+        "parameters": [
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -1025,6 +2555,34 @@
             },
             "description": "Invalid input"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -1054,6 +2612,11 @@
             "description": "A dependency is unavailable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Upload a file; Logstash ingests it",
         "tags": [
           "Files"
@@ -1062,6 +2625,17 @@
     },
     "/api/v1/files/validate": {
       "post": {
+        "parameters": [
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -1116,6 +2690,34 @@
             },
             "description": "Invalid input"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -1131,6 +2733,11 @@
             "description": "File larger than 50 MB"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Check a file and preview it, without storing anything",
         "tags": [
           "Files"
@@ -1163,6 +2770,34 @@
             },
             "description": "The upload"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1192,9 +2827,644 @@
             "description": "A dependency is unavailable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "One upload and its ingestion progress",
         "tags": [
           "Files"
+        ]
+      }
+    },
+    "/api/v1/incidents": {
+      "get": {
+        "parameters": [
+          {
+            "description": "How many entries",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only this state",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "acknowledged",
+                "resolved"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this severity",
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentList"
+                }
+              }
+            },
+            "description": "Incidents without their timeline"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'limit' must be between 1 and 200",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Incidents, newest first",
+        "tags": [
+          "Incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Incident id",
+            "example": "failed-logins-per-ip:300:1796817600:203.0.113.7",
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            },
+            "description": "The incident"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Unknown incident",
+                  "error": "Not Found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown incident"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "One incident with its timeline",
+        "tags": [
+          "Incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/acknowledge": {
+      "post": {
+        "description": "Records who and when in the same update.",
+        "parameters": [
+          {
+            "description": "Incident id",
+            "example": "failed-logins-per-ip:300:1796817600:203.0.113.7",
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            },
+            "description": "The updated incident"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'text' must not be empty",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Unknown incident",
+                  "error": "Not Found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown incident"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "The incident is already resolved",
+                  "error": "Conflict"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Someone else changed it first"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Take an open incident in charge",
+        "tags": [
+          "Incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/comments": {
+      "post": {
+        "description": "Allowed in every state; at most 500 timeline entries.",
+        "parameters": [
+          {
+            "description": "Incident id",
+            "example": "failed-logins-per-ip:300:1796817600:203.0.113.7",
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            },
+            "description": "The updated incident"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'text' must not be empty",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Unknown incident",
+                  "error": "Not Found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown incident"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "The incident is already resolved",
+                  "error": "Conflict"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Someone else changed it first"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add a comment to the timeline",
+        "tags": [
+          "Incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/resolve": {
+      "post": {
+        "description": "Allowed from open or acknowledged.",
+        "parameters": [
+          {
+            "description": "Incident id",
+            "example": "failed-logins-per-ip:300:1796817600:203.0.113.7",
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            },
+            "description": "The updated incident"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'text' must not be empty",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Unknown incident",
+                  "error": "Not Found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown incident"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "The incident is already resolved",
+                  "error": "Conflict"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Someone else changed it first"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Resolve an incident, with an optional note",
+        "tags": [
+          "Incidents"
         ]
       }
     },
@@ -1369,6 +3639,34 @@
             },
             "description": "Invalid input"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -1384,6 +3682,11 @@
             "description": "A dependency is unavailable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Search events",
         "tags": [
           "Logs"
@@ -1555,6 +3858,34 @@
             },
             "description": "Invalid input"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -1570,6 +3901,11 @@
             "description": "A dependency is unavailable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Export matching events as CSV",
         "tags": [
           "Logs"
@@ -1601,6 +3937,34 @@
             },
             "description": "The event"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1630,9 +3994,585 @@
             "description": "A dependency is unavailable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "One event",
         "tags": [
           "Logs"
+        ]
+      }
+    },
+    "/api/v1/ml/overview": {
+      "get": {
+        "description": "The model runs in shadow mode and creates no alert.",
+        "parameters": [
+          {
+            "description": "Period analysed",
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 168,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MlOverview"
+                }
+              }
+            },
+            "description": "Everything the monitoring page shows"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "'hours' must be between 1 and 168",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Is the model doing its job? Verdict, checks, charts",
+        "tags": [
+          "ML monitoring"
+        ]
+      }
+    },
+    "/api/v1/ml/window": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Source IP",
+            "example": "203.0.113.7",
+            "in": "query",
+            "name": "ip",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Window start (with timezone)",
+            "example": "2026-11-21T23:45:54Z",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MlWindow"
+                }
+              }
+            },
+            "description": "The window, its neighbours and probable causes"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "No scored window for this IP and start time",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Drill down into one scored window",
+        "tags": [
+          "ML monitoring"
+        ]
+      }
+    },
+    "/api/v1/reports": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportHistory"
+                }
+              }
+            },
+            "description": "Newest first"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "MongoDB is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Reports generated so far (audit trail)",
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/api/v1/reports/compliance": {
+      "get": {
+        "description": "Same document and audit record as the POST form.",
+        "parameters": [
+          {
+            "description": "YYYY-MM, UTC",
+            "example": "2026-11",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The PDF (headers X-Report-Id, X-Report-SHA256, X-Report-Pages)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "For a monthly report 'period' must be a month YYYY-MM",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Elasticsearch is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The monthly compliance report",
+        "tags": [
+          "Reports"
+        ]
+      },
+      "post": {
+        "description": "A partial or failed data source fails the report.",
+        "parameters": [
+          {
+            "description": "Token from GET /api/v1/auth/session or the login response. Required on every POST.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The PDF (headers X-Report-Id, X-Report-SHA256, X-Report-Pages)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "The period has not started yet",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Elasticsearch is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Generate the PDF report",
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/api/v1/reports/compliance/preview": {
+      "get": {
+        "parameters": [
+          {
+            "description": "Report type",
+            "example": "monthly",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "daily",
+                "monthly"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "YYYY-MM-DD (daily) or YYYY-MM (monthly), UTC",
+            "example": "2026-11",
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPreview"
+                }
+              }
+            },
+            "description": "Figures, key findings and data fingerprint"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "For a monthly report 'period' must be a month YYYY-MM",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Elasticsearch is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The figures a report would contain",
+        "tags": [
+          "Reports"
         ]
       }
     },
@@ -1677,6 +4617,34 @@
             },
             "description": "Invalid input"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -1692,6 +4660,11 @@
             "description": "A dependency is unavailable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Recent searches, newest first",
         "tags": [
           "Search history"
@@ -1740,6 +4713,34 @@
             },
             "description": "Invalid input"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -1755,6 +4756,11 @@
             "description": "A dependency is unavailable"
           }
         },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "summary": "Overview KPIs and chart series",
         "tags": [
           "Stats"
@@ -1785,6 +4791,7 @@
             "description": "down: Elasticsearch or MongoDB is unavailable"
           }
         },
+        "security": [],
         "summary": "Status of every dependency",
         "tags": [
           "Health"
@@ -1792,7 +4799,15 @@
       }
     }
   },
+  "security": [
+    {
+      "sessionCookie": []
+    }
+  ],
   "tags": [
+    {
+      "name": "Authentication"
+    },
     {
       "name": "Files"
     },
@@ -1804,6 +4819,18 @@
     },
     {
       "name": "Search history"
+    },
+    {
+      "name": "Alerting"
+    },
+    {
+      "name": "Incidents"
+    },
+    {
+      "name": "ML monitoring"
+    },
+    {
+      "name": "Reports"
     },
     {
       "name": "Health"

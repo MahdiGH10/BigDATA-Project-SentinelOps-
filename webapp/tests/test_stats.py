@@ -6,6 +6,8 @@ from elastic_transport import ConnectionError as EsConnectionError
 from pymongo.errors import PyMongoError
 from redis.exceptions import RedisError
 
+from fakes import signed_in
+
 from app import create_app
 from app.services import stats as stats_mod
 from app.services.stats import StatsBadRequest, build_request, get_stats, parse_days
@@ -98,7 +100,7 @@ def world(monkeypatch):
     app = create_app()
     app.config["TESTING"] = True
     with app.app_context():
-        yield app.test_client(), fes, redis, uploads
+        yield signed_in(app.test_client(), monkeypatch), fes, redis, uploads
 
 
 # ---- parameters -------------------------------------------------------------------------------------------

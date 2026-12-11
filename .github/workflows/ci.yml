@@ -21,6 +21,15 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    services:
+      # the alerting, ML-monitoring and report code is tested against a real MongoDB (fakes cannot honour atomic updates)
+      mongodb:
+        image: mongo:7
+        ports: ["27998:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1})'" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      MONGO_TEST_URL: mongodb://127.0.0.1:27998
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,11 +70,18 @@ jobs:
           "${dc[@]}" up -d elasticsearch
           timeout 120 bash -c 'until docker exec sentinelops-upload-timing-elasticsearch-1 curl -fs "http://localhost:9200/_cluster/health?wait_for_status=yellow"; do sleep 2; done'
           "${dc[@]}" up -d --build --wait --wait-timeout 240 logstash webapp reconciler
+      - name: Create a throwaway account for the API checks
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "CHECK_PASSWORD=$password" >> "$GITHUB_ENV"
+          printf '%s\n' "$password" | docker compose -p sentinelops-upload-timing --env-file .env.example \
+            exec -T webapp flask --app app:create_app users create --username api-check --role admin --password-stdin
       - name: Verify all three file formats within 10 seconds
-        run: INTEGRATION_BASE_URL=http://localhost:18026 python -m pytest -qs webapp/tests/integration
+        run: INTEGRATION_BASE_URL=http://localhost:18026 INTEGRATION_USERNAME=api-check INTEGRATION_PASSWORD="$CHECK_PASSWORD" python -m pytest -qs webapp/tests/integration
       - name: Run the Postman collection with Newman
         working-directory: docs/api
-        run: npx --yes newman@6.2.1 run sentinelops.postman_collection.json --environment sentinelops.local.postman_environment.json --env-var base_url=http://localhost:18026 --no-insecure-file-read
+        run: npx --yes newman@6.2.1 run sentinelops.postman_collection.json --environment sentinelops.local.postman_environment.json --env-var base_url=http://localhost:18026 --env-var username=api-check --env-var "password=$CHECK_PASSWORD" --no-insecure-file-read
       - name: Show service logs on failure
         if: failure()
         run: docker compose -p sentinelops-upload-timing --env-file .env.example logs --tail 60
