@@ -1,5 +1,7 @@
-"""Run the upload, streaming, scoring and dashboard checks on the scratch stack."""
+"""Run the upload, streaming, scoring, alerting, monitoring, report and dashboard checks on the scratch stack."""
 import json
+import os
+import secrets
 from datetime import UTC, datetime
 from ipaddress import IPv6Address
 from pathlib import Path
@@ -7,21 +9,40 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from check_kafka_recovery import COMPOSE, compose, wait_for
+from check_kafka_recovery import COMPOSE, compose, signed_in_opener, wait_for
 
 BASE = "http://127.0.0.1:18062"
+MAILPIT = "http://127.0.0.1:8025"
+SESSION = None  # the signed-in opener, set by sign_in()
 KIBANA = "http://127.0.0.1:15662"
 EXPORT = Path("kibana/exports/security-dashboards.ndjson")
 
 
+def sign_in():
+    """Create a throwaway administrator in the scratch stack and sign in through the public API, like any client."""
+    global SESSION
+    password = secrets.token_hex(16)
+    compose("exec", "-T", "webapp", "flask", "--app", "app:create_app", "users", "create", "--username", "pipeline-check",
+            "--role", "admin", "--password-stdin", data=password + "\n")
+    os.environ.update(CHECK_USERNAME="pipeline-check", CHECK_PASSWORD=password)
+    SESSION = signed_in_opener(BASE)
+
+
 def get(path):
-    with urlopen(BASE + path, timeout=10) as response:
+    with SESSION.open(BASE + path, timeout=15) as response:
         return json.load(response)
 
 
 def get_html(path):
-    with urlopen(BASE + path, timeout=10) as response:
+    with SESSION.open(BASE + path, timeout=15) as response:
         return response.read().decode()
+
+
+def post(path, body, timeout=30):
+    request = Request(BASE + path, data=json.dumps(body).encode(),
+                      headers={"Content-Type": "application/json", "X-CSRF-Token": SESSION.csrf})
+    with SESSION.open(request, timeout=timeout) as response:
+        return response.status, dict(response.headers), response.read()
 
 
 def upload(marker, ip, timestamp):
@@ -32,9 +53,9 @@ def upload(marker, ip, timestamp):
         f"--{marker}", f'Content-Disposition: form-data; name="file"; filename="{marker}.csv"',
         "Content-Type: text/csv", "", header, *rows, f"--{marker}--", "",
     ])
-    request = Request(BASE + "/api/v1/files", data=content.encode(),
-                      headers={"Content-Type": f"multipart/form-data; boundary={marker}"})
-    with urlopen(request, timeout=10) as response:
+    request = Request(BASE + "/api/v1/files", data=content.encode(), headers={
+        "Content-Type": f"multipart/form-data; boundary={marker}", "X-CSRF-Token": SESSION.csrf})
+    with SESSION.open(request, timeout=10) as response:
         if response.status != 202:
             raise RuntimeError("Expected the upload API to queue the file")
         return json.load(response)["id"]
@@ -87,9 +108,73 @@ def check_incident_views(ip, incident):
             raise RuntimeError(f"Evidence {event_id} does not belong to the tested source")
 
 
+def check_notifications(ip, incident):
+    """The incident must reach both channels: a real e-mail in Mailpit and a real webhook at the sink."""
+    def emailed():
+        with urlopen(f"{MAILPIT}/api/v1/messages", timeout=10) as response:
+            return [m for m in json.load(response)["messages"] if ip in m["Subject"]]
+
+    def hooked():
+        code = "from urllib.request import urlopen; print(urlopen('http://127.0.0.1:9000/received').read().decode())"
+        return [p for p in json.loads(compose("exec", "-T", "webhook-sink", "python", "-c", code)) if p.get("source_ip") == ip]
+
+    mail, hook = wait_for(emailed), wait_for(hooked)
+    if len(mail) != 1 or len(hook) != 1:
+        raise RuntimeError(f"Expected exactly one e-mail and one webhook, got {len(mail)} and {len(hook)}")
+    if incident["_id"] not in hook[0]["links"]["incident"]:
+        raise RuntimeError(f"The webhook does not link the incident: {hook[0]['links']}")
+
+
+def check_alert_health():
+    def healthy():
+        health = get("/api/v1/alerts/health")
+        checks = {c["id"]: c["status"] for c in health["checks"]}
+        wanted = ("detector", "rules", "notifier", "channels", "delivery")
+        return health if all(checks[name] == "ok" for name in wanted) else None
+
+    wait_for(healthy)
+    status, _, body = post("/api/v1/alerts/notifications/test", {"channel": "webhook"})
+    row = json.loads(body)["id"]
+    if status != 202:
+        raise RuntimeError("The test notification was not accepted")
+    wait_for(lambda: get(f"/api/v1/alerts/notifications/{quote(row, safe='')}")["status"] == "sent" or None)
+
+
+def check_incident_workflow(incident):
+    base = "/api/v1/incidents/" + quote(incident["_id"], safe=":")
+    post(base + "/acknowledge", {})
+    post(base + "/comments", {"text": "checked by the pipeline"})
+    post(base + "/resolve", {"note": "synthetic"})
+    final = get(base)
+    if final["status"] != "resolved" or [e["type"] for e in final["timeline"]] != ["acknowledged", "comment", "resolved"]:
+        raise RuntimeError(f"Unexpected incident after the workflow: {final}")
+
+
+def check_ml_monitor():
+    data = get("/api/v1/ml/overview?hours=6")
+    if data["model"] is None or data["scorer"]["status"] != "ok" or data["kpis"]["windows"] < 1:
+        raise RuntimeError(f"The ML monitor does not see the running model: {data['scorer']}, {data['kpis']}")
+    if not data["benchmark"] or data["benchmark"]["rule"]["incidents"] < 1:
+        raise RuntimeError("The offline benchmark measured at image build is missing")
+
+
+def check_report(day, file_ip):
+    preview = get(f"/api/v1/reports/compliance/preview?kind=daily&period={day}")
+    figures = preview["figures"]
+    if figures["auth"]["failure"] < 5 or figures["incidents"]["total"] < 1:
+        raise RuntimeError(f"The report figures miss the tested traffic: {figures['auth']['failure']}, {figures['incidents']['total']}")
+    status, headers, pdf = post("/api/v1/reports/compliance", {"kind": "daily", "period": day})
+    if status != 200 or not pdf.startswith(b"%PDF") or int(headers["X-Report-Pages"]) < 3:
+        raise RuntimeError(f"The PDF report was not produced correctly: {status}, {headers.get('X-Report-Pages')}")
+    if get("/api/v1/reports")["items"][0]["report_id"] != headers["X-Report-Id"]:
+        raise RuntimeError("The generation was not recorded in the audit trail")
+    return headers["X-Report-Id"]
+
+
 def main():
     COMPOSE[3] = "sentinelops-shadow-check"
-    COMPOSE.extend(("-f", "compose/detection.yml", "-f", "compose/ml-shadow.yml", "--profile", "ml-shadow"))
+    COMPOSE.extend(("-f", "compose/detection.yml", "-f", "compose/alerting.yml", "-f", "compose/ml-shadow.yml", "--profile", "ml-shadow"))
+    sign_in()
 
     marker = uuid4().hex
     ip = str(IPv6Address(int(IPv6Address("2001:db8::")) | (int(marker, 16) & ((1 << 96) - 1))))
@@ -131,10 +216,17 @@ def main():
     if not get("/api/v1/stats?days=7")["cached"]:
         raise RuntimeError("The second stats request did not hit Redis")
     check_incident_views(ip, final["incidents"][0])
+    check_notifications(ip, final["incidents"][0])
+    check_alert_health()
+    check_ml_monitor()
+    report = check_report(timestamp[:10], ip)
+    check_incident_workflow(final["incidents"][0])
     check_kibana()
     print("CSV: 5 indexed rows. TCP: 1 indexed row. One rule incident and simulated block.")
     print("Shadow score: one document after restart, with features [6, 5, 5/6, 5].")
     print("Incident inbox, five evidence links, Redis cache hit and Kibana embed verified.")
+    print("E-mail and webhook delivered once; alert health green; test notification sent.")
+    print(f"ML monitor sees the running model; report {report} produced and audited; incident acknowledged and resolved.")
 
 
 if __name__ == "__main__":

@@ -56,6 +56,7 @@ reset:            ## DANGER: wipe all volumes of ENV
 	$(DC) down -v
 
 config-all:       ## validate every environment's compose config (used by CI)
+	docker compose --env-file .env.example -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml -f compose/alerting.yml -f compose/ml-shadow.yml --profile ml-shadow config -q
 	docker compose --env-file .env.example -f docker-compose.yml -f compose/dev.yml config -q
 	docker compose --env-file env/staging.env.example -f docker-compose.yml -f compose/staging.yml config -q
 	docker compose --env-file env/prod.env.example -f docker-compose.yml -f compose/prod.yml config -q
