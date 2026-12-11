@@ -93,6 +93,21 @@ Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · Ope
 | `GET /api/v1/logs/{log_id}` | One event |
 | `GET /api/v1/search-history` | Recent searches |
 | `GET /api/v1/stats` | Overview KPIs and chart series (`days`) |
+| `GET /api/v1/alerts/health` | Is alerting working: checks, channels, delivery, what is missing (`summary=1` for the badge) |
+| `GET /api/v1/alerts/stats` | Incidents per day, top rules, MTTA and MTTR (`days`) |
+| `GET /api/v1/alerts/notifications` | Recent notifications with attempts and errors |
+| `GET /api/v1/alerts/notifications/{notification_id}` | One notification |
+| `POST /api/v1/alerts/notifications/test` | Send a test through the real delivery path (admin) |
+| `GET /api/v1/incidents` | Incidents, newest first (`status`, `severity`) |
+| `GET /api/v1/incidents/{incident_id}` | One incident with its timeline |
+| `POST /api/v1/incidents/{incident_id}/acknowledge` | Take it in charge |
+| `POST /api/v1/incidents/{incident_id}/resolve` | Resolve it, with an optional note |
+| `POST /api/v1/incidents/{incident_id}/comments` | Add a comment |
+| `GET /api/v1/ml/overview` | Is the model doing its job: verdict, checks, charts (`hours`) |
+| `GET /api/v1/ml/window` | Drill down into one scored window (`ip`, `start`) |
+| `GET /api/v1/reports` | Reports generated so far (audit trail) |
+| `GET /api/v1/reports/compliance/preview` | The figures a report would contain (`kind`, `period`) |
+| `POST /api/v1/reports/compliance` | Generate the PDF (`kind` daily or monthly, `period`) |
 | `GET /health` | Elasticsearch, MongoDB, Redis and Logstash status with latency |
 
 Errors are JSON `{error, detail}`. Everything except `/health`, the documentation and the sign-in calls needs a session (401 without
@@ -118,6 +133,25 @@ Search history is private: each user sees only their own. Sessions last 8 hours;
 its next request. Set `SESSION_COOKIE_SECURE=1` once the app is served over HTTPS. Outside `APP_ENV=dev` the app refuses to start with
 a placeholder or short `FLASK_SECRET_KEY`. Kibana on port 5601 and the data services are **not** behind this sign-in (they stay on the
 local network); the full policy is in [`docs/briefs/SCRUM-32.md`](docs/briefs/SCRUM-32.md).
+
+## Alerting, ML monitoring and reports
+The full pipeline with alerting and the shadow model is the base stack plus four overlay files:
+
+```sh
+dc="docker compose --env-file .env -f docker-compose.yml -f compose/dev.yml -f compose/kafka.yml -f compose/detection.yml -f compose/alerting.yml -f compose/ml-shadow.yml --profile ml-shadow"
+$dc up -d --build
+```
+
+| Page | What it answers |
+|---|---|
+| `/alerts` | Does alerting work? Detector and notifier heartbeats, Kafka lag, channels, delivery, response time, and what is still missing. Administrators can send a test e-mail or webhook. |
+| `/incidents` | Acknowledge, resolve and comment; every action records who and when. |
+| `/ml` | Is the model doing its job? Verdict, agreement with the rule engine, drift, offline benchmark, anomalies with drill-down. The model creates no alert. |
+| `/reports` | Daily or monthly PDF (aggregates only), with an audit trail. Also: `flask --app app:create_app reports generate --kind monthly --period 2026-11 --out r.pdf`. |
+
+Notifications: by default e-mail goes to Mailpit (inbox at http://127.0.0.1:8025, this machine only) and webhooks to a local sink, so
+nothing leaves your machine. Set `NOTIFY_SMTP_*`, `NOTIFY_WEBHOOK_URL` and `NOTIFY_WEBHOOK_FORMAT` (generic, slack, discord, teams) in
+`.env` for real channels; `NOTIFY_COOLDOWN_SECONDS` (900) silences repeats for the same rule and IP.
 
 ## Repo
 | Path | What |
