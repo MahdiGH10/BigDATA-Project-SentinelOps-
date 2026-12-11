@@ -94,8 +94,8 @@ const SO = (() => {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    const toggle = document.getElementById("menu-toggle");
-    toggle.addEventListener("click", () => {
+    const toggle = document.getElementById("menu-toggle"); // absent before sign-in
+    toggle?.addEventListener("click", () => {
       const open = document.getElementById("sidebar").classList.toggle("hidden") === false;
       toggle.setAttribute("aria-expanded", String(open));
     });
