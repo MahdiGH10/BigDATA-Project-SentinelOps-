@@ -41,7 +41,7 @@ def test_policy_snapshot_changing_who_may_do_what_is_a_deliberate_edit_of_this_t
         "alerts.incident_acknowledge": "incidents:write", "alerts.incident_resolve": "incidents:write",
         "alerts.incident_comment": "incidents:write", "ml.ml_page": "ml:read", "ml.overview": "ml:read", "ml.window": "ml:read",
         "reports.reports_page": "reports:read", "reports.history": "reports:read", "reports.preview": "reports:read",
-        "reports.generate": "reports:generate",
+        "reports.generate": "reports:generate", "reports.monthly": "reports:generate",
         "auth.login_page": "public", "auth.login_submit": "public", "auth.logout": "authenticated",
         "auth.api_session": "public", "auth.api_login": "public", "auth.api_logout": "authenticated",
         "docs.swagger_ui": "public", "docs.docs_alias": "public", "docs.openapi_document": "public",

@@ -138,6 +138,7 @@ class DeliveryTests(MongoCase):
         self.assertEqual(notify.deliver_due(self.db, self.cfg, {"email": sender}, NOW + timedelta(seconds=29))["sent"], 0)
         self.assertEqual(notify.deliver_due(self.db, self.cfg, {"email": sender}, NOW + timedelta(seconds=31))["sent"], 1)
         self.assertEqual(self.row()["attempts"], 2)
+        self.assertEqual([(a["ok"], a["error"]) for a in self.row()["attempt_log"]], [(False, "smtp: timeout"), (True, None)])
 
     def test_after_the_last_attempt_the_row_is_failed_for_good(self):
         sender = Recorder(fail=[DeliveryError("smtp: down")] * 10)
@@ -147,6 +148,7 @@ class DeliveryTests(MongoCase):
             when += timedelta(hours=2)
         row = self.row()
         self.assertEqual((row["status"], row["attempts"]), ("failed", notify.MAX_ATTEMPTS))
+        self.assertEqual(len(row["attempt_log"]), notify.MAX_ATTEMPTS, "every attempt is kept")
         self.assertIn("failed_at", row)
         self.assertEqual(notify.deliver_due(self.db, self.cfg, {"email": sender}, when), {"sent": 0, "retried": 0, "failed": 0})
 

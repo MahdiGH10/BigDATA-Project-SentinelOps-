@@ -326,20 +326,23 @@ def deliver_due(db: Any, settings: Settings, senders: dict[str, Any], now: datet
             sender.send(incident, test=bool(row.get("test")))
         except DeliveryError as exc:
             error = _scrub(str(exc), settings)
+            tried = {"attempt_log": {"at": now, "ok": False, "error": error}}
             if not exc.retryable or attempts >= MAX_ATTEMPTS:
                 db["notifications"].update_one({"_id": row["_id"]}, {"$set": {
-                    "status": "failed", "attempts": attempts, "last_error": error, "failed_at": now}, "$unset": {"lease_until": ""}})
+                    "status": "failed", "attempts": attempts, "last_error": error, "failed_at": now}, "$push": tried,
+                    "$unset": {"lease_until": ""}})
                 counts["failed"] += 1
                 LOG.warning("notification %s failed for good after %d attempt(s): %s", row["_id"], attempts, error)
             else:
                 db["notifications"].update_one({"_id": row["_id"]}, {"$set": {
                     "status": "pending", "attempts": attempts, "last_error": error,
-                    "next_attempt_at": now + backoff(attempts, settings.backoff_base_s)}, "$unset": {"lease_until": ""}})
+                    "next_attempt_at": now + backoff(attempts, settings.backoff_base_s)}, "$push": tried, "$unset": {"lease_until": ""}})
                 counts["retried"] += 1
                 LOG.info("notification %s will be retried (attempt %d): %s", row["_id"], attempts, error)
             continue
         db["notifications"].update_one({"_id": row["_id"]}, {"$set": {
-            "status": "sent", "attempts": attempts, "last_error": None, "sent_at": now}, "$unset": {"lease_until": ""}})
+            "status": "sent", "attempts": attempts, "last_error": None, "sent_at": now},
+            "$push": {"attempt_log": {"at": now, "ok": True, "error": None}}, "$unset": {"lease_until": ""}})
         counts["sent"] += 1
     return counts
 

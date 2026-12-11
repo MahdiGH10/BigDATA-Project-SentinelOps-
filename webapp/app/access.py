@@ -67,6 +67,7 @@ ENDPOINT_RULES: dict[str, str] = {
     "stats.stats": "stats:read",
     "reports.reports_page": "reports:read",
     "reports.generate": "reports:generate",
+    "reports.monthly": "reports:generate",
     "reports.preview": "reports:read",
     "reports.history": "reports:read",
     "ml.ml_page": "ml:read",

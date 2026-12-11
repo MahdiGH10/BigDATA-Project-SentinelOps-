@@ -94,6 +94,8 @@ class TestChecks:
         checks = run({"auth-detector": detector(), "alert-notifier": notifier(channels=only_email)})
         assert checks["channels"]["status"] == "ok" and checks["channels"]["active"] == ["email"]
         assert "e-mail" in checks["channels"]["detail"] and "webhook" not in checks["channels"]["detail"]
+        both = run()["channels"]["detail"]
+        assert "mailpit:1025" in both and "sink:9000" in both, "the page must say where messages really go"
 
     def test_delivery_states(self):
         ok = run(notifications={"last_24h": {"sent": 4}, "oldest_pending_s": 0})["delivery"]
@@ -238,5 +240,5 @@ class TestAgainstWhatTheWorkerReallyWrites:
         items = alerts.recent_notifications(2)
         assert [i["id"] for i in items] == ["n2", "n1"]
         assert "lease_until" not in items[0] and "expires_at" not in items[0]
-        assert items[0]["next_attempt_at"] == "2026-12-09T12:03:00Z"
+        assert items[0]["next_attempt_at"] == "2026-12-09T12:03:00Z" and items[0]["attempt_log"] == []
         assert alerts.recent_notifications(5, "sent") == [] and alerts.get_notification("nope") is None

@@ -868,6 +868,31 @@
       "Notification": {
         "additionalProperties": false,
         "properties": {
+          "attempt_log": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "error": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "ok",
+                "error"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "attempts": {
             "type": "integer"
           },
@@ -939,6 +964,7 @@
           "last_error",
           "test",
           "created_at",
+          "attempt_log",
           "sent_at",
           "next_attempt_at"
         ],
@@ -4247,6 +4273,99 @@
       }
     },
     "/api/v1/reports/compliance": {
+      "get": {
+        "description": "Same document and audit record as the POST form.",
+        "parameters": [
+          {
+            "description": "YYYY-MM, UTC",
+            "example": "2026-11",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The PDF (headers X-Report-Id, X-Report-SHA256, X-Report-Pages)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "For a monthly report 'period' must be a month YYYY-MM",
+                  "error": "Bad Request"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Sign in required",
+                  "error": "Unauthorized"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in, or the session expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Your role does not allow this action",
+                  "error": "Forbidden"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The role lacks the permission, or the CSRF token is missing or invalid"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Elasticsearch is unavailable",
+                  "error": "Service Unavailable"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A dependency is unavailable"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The monthly compliance report",
+        "tags": [
+          "Reports"
+        ]
+      },
       "post": {
         "description": "A partial or failed data source fails the report.",
         "parameters": [

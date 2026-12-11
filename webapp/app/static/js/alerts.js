@@ -91,7 +91,8 @@
       const link = n.incident_id ? el("a", { class: "underline", href: `/incidents/${encodeURIComponent(n.incident_id)}` }, subject) : subject;
       body.append(el("tr", { class: "border-t" }, el("td", { class: "py-1 pr-2" }, utc(n.created_at)), el("td", { class: "pr-2" }, n.channel === "email" ? "E-mail" : "Webhook"),
         el("td", { class: "pr-2" }, link), el("td", { class: "pr-2" }, el("span", { class: `pill pill-${state}` }, label)), el("td", { class: "pr-2" }, String(n.attempts)),
-        el("td", { class: "text-slate-600" }, n.last_error || (n.next_attempt_at ? `Prochain essai ${utc(n.next_attempt_at)} UTC` : "—"))));
+        el("td", { class: "text-slate-600", title: n.attempt_log.map((a) => `${utc(a.at)} UTC : ${a.ok ? "envoyée" : a.error}`).join("\n") },
+          n.last_error || (n.next_attempt_at ? `Prochain essai ${utc(n.next_attempt_at)} UTC` : "—"))));
     }
   }
 

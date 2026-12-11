@@ -350,6 +350,15 @@ class TestHttp:
         assert response.headers["X-Report-Id"].startswith("SO-M-2026-11-") and response.headers["Cache-Control"] == "no-store"
         assert client.get("/api/v1/reports").get_json()["items"][0]["by"] == f"{role}-1"
 
+    def test_the_monthly_link_form_returns_the_same_kind_of_document_and_is_audited(self, web):
+        client = web[0]("auditor")
+        response = client.get("/api/v1/reports/compliance?month=2026-11")
+        assert response.status_code == 200 and response.mimetype == "application/pdf" and response.data.startswith(b"%PDF")
+        assert response.headers["X-Report-Id"].startswith("SO-M-2026-11-") and web[1]["reports"].count_documents({}) == 1
+        for query in ("", "?month=2026-13", "?month=2030-01", "?month=2026-11-01"):
+            assert client.get(f"/api/v1/reports/compliance{query}").status_code == 400, query
+        assert web[2].test_client().get("/api/v1/reports/compliance?month=2026-11").status_code == 401
+
     def test_a_preview_records_nothing(self, web):
         web[0]("auditor").get("/api/v1/reports/compliance/preview?kind=daily&period=2026-12-08")
         assert web[1]["reports"].count_documents({}) == 0

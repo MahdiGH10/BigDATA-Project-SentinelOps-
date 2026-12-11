@@ -47,13 +47,9 @@ def preview():
                    fingerprint=reports.fingerprint(data))
 
 
-@bp.post("/api/v1/reports/compliance")
-def generate():
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return _error(reports.BadRequest("Send JSON with 'kind' and 'period'"))
+def _pdf(kind, period):
     try:
-        pdf, record = reports.generate(body.get("kind"), body.get("period"), user_id=current_user.id, username=current_user.username,
+        pdf, record = reports.generate(kind, period, user_id=current_user.id, username=current_user.username,
                                        role=current_user.role, allowed=_allowed(), now=now())
     except (reports.BadRequest, reports.Unavailable) as exc:
         return _error(exc)
@@ -62,3 +58,17 @@ def generate():
     return Response(pdf, mimetype="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="{name}"', "X-Report-Id": record["report_id"],
         "X-Report-SHA256": record["sha256"], "X-Report-Pages": str(record["pages"])})
+
+
+@bp.post("/api/v1/reports/compliance")
+def generate():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return _error(reports.BadRequest("Send JSON with 'kind' and 'period'"))
+    return _pdf(body.get("kind"), body.get("period"))
+
+
+@bp.get("/api/v1/reports/compliance")
+def monthly():
+    """The monthly compliance report as a plain link or script call (SCRUM-48): ?month=YYYY-MM."""
+    return _pdf("monthly", request.args.get("month"))

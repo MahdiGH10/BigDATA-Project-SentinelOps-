@@ -165,6 +165,7 @@ def _schemas() -> dict[str, Any]:
             "id": _s(), "incident_id": _s(nullable=True), "channel": _s(enum=["email", "webhook"]), "rule": _s(), "severity": _s(),
             "source_ip": _s(nullable=True), "status": _s(enum=["pending", "sending", "sent", "failed", "suppressed"]),
             "attempts": _i(), "last_error": _s(nullable=True), "test": {"type": "boolean"}, "created_at": _s(format="date-time"),
+            "attempt_log": _arr(_obj({"at": _s(format="date-time"), "ok": {"type": "boolean"}, "error": _s(nullable=True)})),
             "sent_at": _s(format="date-time", nullable=True), "next_attempt_at": _s(format="date-time", nullable=True),
         }),
         "NotificationList": _obj({"items": _arr(_ref("Notification"))}),
@@ -436,7 +437,12 @@ def _monitoring_paths() -> dict[str, Any]:
             "200": _json("Figures, key findings and data fingerprint", _ref("ReportPreview")),
             "400": _bad("For a monthly report 'period' must be a month YYYY-MM"),
             "503": _unavailable("Elasticsearch is unavailable")}, parameters=kind_period)},
-        "/api/v1/reports/compliance": {"post": _op("Reports", "Generate the PDF report", {
+        "/api/v1/reports/compliance": {"get": _op("Reports", "The monthly compliance report", {
+            "200": {"description": "The PDF (headers X-Report-Id, X-Report-SHA256, X-Report-Pages)",
+                    "content": {"application/pdf": {"schema": _s(format="binary")}}},
+            "400": _bad("For a monthly report 'period' must be a month YYYY-MM"), "503": _unavailable("Elasticsearch is unavailable")},
+            parameters=[_query("month", _s(), "YYYY-MM, UTC", "2026-11")],
+            description="Same document and audit record as the POST form."), "post": _op("Reports", "Generate the PDF report", {
             "200": {"description": "The PDF (headers X-Report-Id, X-Report-SHA256, X-Report-Pages)",
                     "content": {"application/pdf": {"schema": _s(format="binary")}}},
             "400": _bad("The period has not started yet"), "503": _unavailable("Elasticsearch is unavailable")},

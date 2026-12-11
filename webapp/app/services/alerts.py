@@ -103,8 +103,9 @@ def evaluate(services: dict[str, dict[str, Any]], notifications: dict[str, Any],
         out.append(check("channels", "Canaux de notification", "fail",
                          "Aucun canal configuré : personne n'est prévenu. Renseigner NOTIFY_SMTP_HOST ou NOTIFY_WEBHOOK_URL.", active=[]))
     else:
-        out.append(check("channels", "Canaux de notification", "ok",
-                         "Actifs : " + ", ".join("e-mail" if c == "email" else "webhook" for c in active) + ".", active=active))
+        where = [("e-mail" if c == "email" else "webhook") + (f" vers {channels[c]['target']}" if channels[c].get("target") else "")
+                 for c in active]
+        out.append(check("channels", "Canaux de notification", "ok", "Actifs : " + ", ".join(where) + ".", active=active))
 
     counts = notifications.get("last_24h", {})
     sent, failed = counts.get("sent", 0), counts.get("failed", 0)
@@ -234,6 +235,7 @@ def _public_notification(doc: dict[str, Any]) -> dict[str, Any]:
     return {"id": doc["_id"], "incident_id": doc.get("incident_id"), "channel": doc.get("channel"), "rule": doc.get("rule"),
             "severity": doc.get("severity"), "source_ip": doc.get("source_ip"), "status": doc.get("status"),
             "attempts": doc.get("attempts", 0), "last_error": doc.get("last_error"), "test": bool(doc.get("test")),
+            "attempt_log": [{"at": iso(a.get("at")), "ok": bool(a.get("ok")), "error": a.get("error")} for a in doc.get("attempt_log", [])],
             "created_at": iso(doc.get("created_at")), "sent_at": iso(doc.get("sent_at")),
             "next_attempt_at": iso(doc.get("next_attempt_at")) if doc.get("status") == "pending" else None}
 

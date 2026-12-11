@@ -107,6 +107,7 @@ Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · Ope
 | `GET /api/v1/ml/window` | Drill down into one scored window (`ip`, `start`) |
 | `GET /api/v1/reports` | Reports generated so far (audit trail) |
 | `GET /api/v1/reports/compliance/preview` | The figures a report would contain (`kind`, `period`) |
+| `GET /api/v1/reports/compliance` | Monthly compliance PDF (`month=YYYY-MM`) |
 | `POST /api/v1/reports/compliance` | Generate the PDF (`kind` daily or monthly, `period`) |
 | `GET /health` | Elasticsearch, MongoDB, Redis and Logstash status with latency |
 
