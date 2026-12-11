@@ -7,3 +7,9 @@
   path.config: "/usr/share/logstash/{pipeline/03-txt,pipeline/90-normalize,publish}.conf"
 - pipeline.id: stream
   path.config: "/usr/share/logstash/{pipeline/04-stream,pipeline/90-normalize,publish}.conf"
+- pipeline.id: kafka-raw
+  # Logstash sorts paths. Run the raw input filter before normalization and set the ID afterward.
+  path.config: "/usr/share/logstash/{kafka-input,pipeline/90-normalize,publish,raw-identity}.conf"
+  queue.type: persisted
+  queue.max_bytes: 128mb
+  queue.checkpoint.writes: 1

@@ -28,6 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     gen.add_argument("--out", type=Path, default=Path("data/sim"))
     live.add_argument("--host", default="logstash")
     live.add_argument("--port", type=int, default=5044)
+    live.add_argument("--bootstrap-servers", help="publish to Kafka instead of the TCP input")
     live.add_argument("--rate", type=float, default=5)
     live.add_argument("--duration", type=float, help="maximum runtime in seconds")
     live.add_argument("--count", type=int, help="maximum number of events sent")
@@ -43,7 +44,8 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             raise ValueError(f"unknown scenario(s): {', '.join(sorted(unknown))}")
         if args.command == "stream":
-            stream.run(args.host, args.port, chosen, args.rate, args.duration, args.seed, count=args.count)
+            stream.run(args.host, args.port, chosen, args.rate, args.duration, args.seed,
+                       count=args.count, bootstrap=args.bootstrap_servers)
             return 0
         end = (datetime.fromisoformat(args.end) if args.end else datetime.now(UTC)).replace(microsecond=0)
         end = end if end.tzinfo else end.replace(tzinfo=UTC)
