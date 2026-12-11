@@ -121,6 +121,7 @@ def test_every_script_that_writes_sends_the_csrf_token():
     assert 'headers.set("X-CSRF-Token"' in common and "csrf-token" in common  # every SO.api write
     assert 'setRequestHeader("X-CSRF-Token"' in upload                       # the upload uses XMLHttpRequest, not SO.api
     assert "/login?next=" in common                                         # a 401 returns to the sign-in page
+    assert "toggle?.addEventListener" in common                             # the sign-in page has no menu button
     writers = sorted(f.name for f in js.glob("*.js") if f.name != "common.js" and ('method: "POST"' in f.read_text() or "XMLHttpRequest" in f.read_text()))
     assert writers == ["alerts.js", "incident_actions.js", "reports.js", "upload.js"], "a new script writes: check it sends the CSRF token"
     for name in writers:
