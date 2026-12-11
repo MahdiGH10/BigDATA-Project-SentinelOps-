@@ -22,10 +22,19 @@ const SO = (() => {
 
   const clear = (node) => node.replaceChildren();
 
-  /** fetch that never throws: {ok, status, data, error} */
-  async function api(url, options) {
+  /** The session's CSRF token (printed in the page head for signed-in users): every write must send it as X-CSRF-Token. */
+  const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content ?? "";
+  const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+  /** fetch that never throws: {ok, status, data, error}. A 401 means the session ended: go back to the sign-in page. */
+  async function api(url, options = {}) {
     try {
-      const response = await fetch(url, options);
+      const headers = new Headers(options.headers);
+      if (UNSAFE_METHODS.has((options.method || "GET").toUpperCase())) headers.set("X-CSRF-Token", csrfToken());
+      const response = await fetch(url, { ...options, headers });
+      if (response.status === 401 && !location.pathname.startsWith("/login")) {
+        location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+      }
       const data = await response.json().catch(() => null);
       return { ok: response.ok, status: response.status, data, error: response.ok ? null : data?.detail || `Erreur HTTP ${response.status}` };
     } catch {
@@ -85,8 +94,8 @@ const SO = (() => {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    const toggle = document.getElementById("menu-toggle");
-    toggle.addEventListener("click", () => {
+    const toggle = document.getElementById("menu-toggle"); // absent before sign-in
+    toggle?.addEventListener("click", () => {
       const open = document.getElementById("sidebar").classList.toggle("hidden") === false;
       toggle.setAttribute("aria-expanded", String(open));
     });
@@ -94,5 +103,5 @@ const SO = (() => {
     setInterval(refreshHealth, 30000);
   });
 
-  return { el, clear, api, notify, state, dateTime, number, bytes, levelBadge, statusBadge };
+  return { el, clear, api, csrfToken, notify, state, dateTime, number, bytes, levelBadge, statusBadge };
 })();

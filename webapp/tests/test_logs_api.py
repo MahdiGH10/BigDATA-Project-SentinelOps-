@@ -5,7 +5,7 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fakes import FakeHistory, FakeSearchES, hit
+from fakes import FakeHistory, FakeSearchES, hit, signed_in
 
 from app import create_app
 from app.config import Config
@@ -22,7 +22,7 @@ def world(monkeypatch):
     monkeypatch.setattr(search_mod, "es", lambda: fes)
     monkeypatch.setattr(search_mod, "mongo", lambda: {"search_history": hist})
     app = create_app(Cfg)
-    return app.test_client(), fes, hist, app
+    return signed_in(app.test_client(), monkeypatch), fes, hist, app
 
 
 def rows(body: bytes) -> list[list[str]]:
@@ -90,7 +90,7 @@ def test_page_one_is_saved_with_filters_hits_and_took(world):
     fes.hits = [hit(1)]
     client.get("/api/v1/logs?q=failed&level=error&ip=203.0.113.7&from=2026-11-20&to=2026-11-21")
     (doc,) = hist.docs
-    assert doc["user"] is None and doc["query"] == "failed" and (doc["hits"], doc["took_ms"], doc["page"]) == (1, 7, 1)
+    assert doc["user_id"] == str(client.user["_id"]) and "user" not in doc and doc["query"] == "failed" and (doc["hits"], doc["took_ms"], doc["page"]) == (1, 7, 1)
     assert doc["filters"] == {"level": ["ERROR"], "service": [], "ip": "203.0.113.7", "user": None, "outcome": None,
                               "file_id": None, "from": "2026-11-20T00:00:00.000Z", "to": "2026-11-21T23:59:59.999Z"}
     assert doc["sort"] == "-timestamp" and isinstance(doc["created_at"], datetime)
@@ -118,7 +118,7 @@ def test_history_is_saved_in_the_background_when_enabled(monkeypatch):
     fes, hist = FakeSearchES(), FakeHistory()
     monkeypatch.setattr(search_mod, "es", lambda: fes)
     monkeypatch.setattr(search_mod, "mongo", lambda: {"search_history": hist})
-    client = create_app(type("Cfg", (Config,), {"TESTING": True, "HISTORY_ASYNC": True})).test_client()
+    client = signed_in(create_app(type("Cfg", (Config,), {"TESTING": True, "HISTORY_ASYNC": True})).test_client(), monkeypatch)
     assert client.get("/api/v1/logs").status_code == 200
     for _ in range(50):
         if hist.docs:
@@ -130,10 +130,12 @@ def test_history_is_saved_in_the_background_when_enabled(monkeypatch):
 def test_history_list_newest_first_with_limit(world):
     client, _, hist, _ = world
     base = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
-    hist.docs = [{"query": f"q{i}", "created_at": base + timedelta(minutes=i)} for i in range(5)]
+    mine = str(client.user["_id"])
+    hist.docs = [{"user_id": mine, "query": f"q{i}", "created_at": base + timedelta(minutes=i)} for i in range(5)]
     body = client.get("/api/v1/search-history?limit=2").get_json()
     assert [i["query"] for i in body["items"]] == ["q4", "q3"]
-    assert body["items"][0]["created_at"] == "2026-12-01T10:04:00.000Z" and "_id" not in body["items"][0]
+    assert body["items"][0]["created_at"] == "2026-12-01T10:04:00.000Z"
+    assert "_id" not in body["items"][0] and "user_id" not in body["items"][0]
 
 
 @pytest.mark.parametrize("qs", ["limit=0", "limit=101", "limit=abc"])

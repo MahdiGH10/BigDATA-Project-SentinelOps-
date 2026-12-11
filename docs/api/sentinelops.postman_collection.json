@@ -5,6 +5,64 @@
   },
   "item": [
     {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('anonymous session with a CSRF token', () => pm.expect(body.authenticated).to.eql(false));",
+                  "pm.environment.set('csrf_token', body.csrf_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/auth/session"
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('signed in with a role', () => pm.expect(body.user.role).to.be.oneOf(['admin', 'analyst', 'auditor']));",
+                  "pm.environment.set('csrf_token', body.csrf_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}\"}"
+            },
+            "url": "{{base_url}}/api/v1/auth/login"
+          }
+        }
+      ]
+    },
+    {
       "name": "Health",
       "item": [
         {
@@ -268,6 +326,20 @@
     {
       "key": "log_id",
       "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every POST must carry the session's CSRF token (obtained by the Authentication folder).",
+          "if (pm.request.method === 'POST') {",
+          "  pm.request.headers.upsert({ key: 'X-CSRF-Token', value: pm.environment.get('csrf_token') || '' });",
+          "}"
+        ]
+      }
     }
   ]
 }

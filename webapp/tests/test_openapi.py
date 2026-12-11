@@ -13,6 +13,7 @@ from app.services.uploads import STATUSES
 
 REPO = Path(__file__).resolve().parents[2]
 DOCS_ROUTES = {"/apidocs", "/api/docs", "/api/openapi.json"}
+HTML_SIGN_IN = {"auth.login_page", "auth.login_submit", "auth.logout"}  # the form pages; the JSON twins are documented
 SPEC = build_spec(DOC_DEFAULTS)
 
 
@@ -26,7 +27,8 @@ def app():
 def app_operations(app) -> set[tuple[str, str]]:
     ops = set()
     for rule in app.url_map.iter_rules():
-        if rule.endpoint == "static" or rule.endpoint.startswith("pages.") or rule.rule in DOCS_ROUTES:
+        if (rule.endpoint == "static" or rule.endpoint.startswith("pages.") or rule.rule in DOCS_ROUTES
+                or rule.endpoint in HTML_SIGN_IN):
             continue
         path = re.sub(r"<(?:\w+:)?(\w+)>", r"{\1}", rule.rule)
         ops |= {(path, method.lower()) for method in rule.methods - {"HEAD", "OPTIONS"}}
@@ -84,12 +86,26 @@ def test_error_responses_and_upload_states_are_documented():
         assert {"400", "503"} <= set(SPEC["paths"][path]["get"]["responses"])
     assert SPEC["components"]["schemas"]["Upload"]["properties"]["status"]["enum"] == list(STATUSES)
     text = SPEC["info"]["description"]
-    assert "Authentication:** none yet" in text and "Pagination" in text
+    assert "X-CSRF-Token" in text and "none yet" not in text.split("Rate limiting")[0] and "Pagination" in text
+
+
+def test_only_the_open_endpoints_skip_the_session_and_every_other_one_documents_401_and_403():
+    open_ops = {("/health", "get"), ("/api/v1/auth/session", "get"), ("/api/v1/auth/login", "post")}
+    for path, method in documented_operations():
+        op = SPEC["paths"][path][method]
+        if (path, method) in open_ops:
+            assert op["security"] == [], (path, method)
+            assert "401" not in op["responses"] or path == "/api/v1/auth/login"
+        else:
+            assert op["security"] == [{"sessionCookie": []}], (path, method)
+            assert {"401", "403"} <= set(op["responses"]), (path, method)
+        if method == "post":
+            assert any(p["name"] == "X-CSRF-Token" and p["in"] == "header" for p in op["parameters"]), (path, method)
 
 
 def test_no_response_is_documented_that_cannot_happen_yet():
     codes = {code for path, method in documented_operations() for code in SPEC["paths"][path][method]["responses"]}
-    assert not codes & {"401", "403", "429"}  # add them with SCRUM-32 / SCRUM-33
+    assert "429" not in codes  # rate limiting arrives with SCRUM-33
 
 
 def test_swagger_ui_alias_and_document(app):

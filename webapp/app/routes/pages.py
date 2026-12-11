@@ -8,6 +8,7 @@ from elasticsearch import ApiError
 from flask import Blueprint, abort, current_app, render_template, request
 from pymongo.errors import PyMongoError
 
+from ..auth import can_access_endpoint
 from ..extensions import es, mongo
 
 bp = Blueprint("pages", __name__)
@@ -38,7 +39,7 @@ NAV = [
 
 @bp.app_context_processor
 def navigation():
-    return {"nav": NAV}
+    return {"nav": [item for item in NAV if can_access_endpoint(item["endpoint"])]}
 
 
 @bp.get("/")

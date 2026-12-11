@@ -85,6 +85,7 @@
     $("progress").value = 0;
     const request = new XMLHttpRequest(); // fetch cannot report upload progress
     request.open("POST", "/api/v1/files");
+    request.setRequestHeader("X-CSRF-Token", SO.csrfToken());
     request.upload.addEventListener("progress", (event) => {
       if (!event.lengthComputable) return;
       const percent = Math.round((event.loaded / event.total) * 100);
@@ -206,13 +207,15 @@
   }
 
   // ---- wiring ---------------------------------------------------------------------------------------------
-  $("file").addEventListener("change", (event) => choose(event.target.files[0]));
-  const zone = $("dropzone");
-  for (const name of ["dragenter", "dragover"]) zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.add("bg-teal-50"); });
-  for (const name of ["dragleave", "drop"]) zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.remove("bg-teal-50"); });
-  zone.addEventListener("drop", (e) => choose(e.dataTransfer.files[0]));
-  $("preview-button").addEventListener("click", preview);
-  $("upload-button").addEventListener("click", send);
+  if ($("file")) { // read-only roles (auditor) get no upload controls
+    $("file").addEventListener("change", (event) => choose(event.target.files[0]));
+    const zone = $("dropzone");
+    for (const name of ["dragenter", "dragover"]) zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.add("bg-teal-50"); });
+    for (const name of ["dragleave", "drop"]) zone.addEventListener(name, (e) => { e.preventDefault(); zone.classList.remove("bg-teal-50"); });
+    zone.addEventListener("drop", (e) => choose(e.dataTransfer.files[0]));
+    $("preview-button").addEventListener("click", preview);
+    $("upload-button").addEventListener("click", send);
+  }
   for (const id of ["filter-status", "filter-from", "filter-to"]) $(id).addEventListener("change", () => table?.ajax.reload());
   $("filter-reset").addEventListener("click", () => {
     for (const id of ["filter-status", "filter-from", "filter-to"]) $(id).value = "";

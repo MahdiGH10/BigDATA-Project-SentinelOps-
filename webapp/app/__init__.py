@@ -20,7 +20,13 @@ def create_app(config: type = Config) -> Flask:
     app.config.from_object(config)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
+    from . import auth
+    from .cli import users_cli
+    from .routes import auth as auth_routes
     from .routes import docs, files, health, logs, pages, stats
+    auth.init_app(app)  # must come first: it refuses to boot with a placeholder secret outside dev
+    app.cli.add_command(users_cli)
+    app.register_blueprint(auth_routes.bp)
     app.register_blueprint(docs.bp)
     app.register_blueprint(files.bp)
     app.register_blueprint(health.bp)
