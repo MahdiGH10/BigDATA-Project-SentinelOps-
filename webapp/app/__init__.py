@@ -4,6 +4,7 @@ import logging
 from flask import Flask, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
+from .compliance import compliance_report
 from .config import Config
 
 
@@ -18,6 +19,7 @@ def _wants_html() -> bool:
 def create_app(config: type = Config) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config)
+    app.cli.add_command(compliance_report)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     from .routes import docs, files, health, logs, pages, stats
