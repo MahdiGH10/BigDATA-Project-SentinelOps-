@@ -56,6 +56,16 @@ class OutboxTests(MongoCase):
         self.assertEqual(self.db.notifications.count_documents({}), 2)
         self.assertEqual(notify.enqueue_missing(self.db, settings(), NOW), 0)
 
+    def test_already_queued_incidents_do_not_starve_the_next_batch(self):
+        for index in range(501):
+            add_incident(self.db, index, at=NOW + timedelta(seconds=index))
+        cfg = settings()
+        now = NOW + timedelta(minutes=10)
+        self.assertEqual(notify.enqueue_missing(self.db, cfg, now), 1000)
+        self.assertEqual(notify.enqueue_missing(self.db, cfg, now), 2)
+        self.assertEqual(notify.enqueue_missing(self.db, cfg, now), 0)
+        self.assertEqual(self.db.notifications.count_documents({}), 1002)
+
     def test_without_a_channel_nothing_is_queued(self):
         add_incident(self.db, 1)
         self.assertEqual(notify.enqueue_missing(self.db, Settings.from_env({}), NOW), 0)
