@@ -93,7 +93,7 @@ def test_page_one_is_saved_with_filters_hits_and_took(world):
     assert doc["user"] is None and doc["query"] == "failed" and (doc["hits"], doc["took_ms"], doc["page"]) == (1, 7, 1)
     assert doc["filters"] == {"level": ["ERROR"], "service": [], "ip": "203.0.113.7", "user": None, "outcome": None,
                               "file_id": None, "from": "2026-11-20T00:00:00.000Z", "to": "2026-11-21T23:59:59.999Z"}
-    assert doc["sort"] == "-timestamp" and isinstance(doc["created_at"], datetime)
+    assert doc["sort"] == "relevance" and isinstance(doc["created_at"], datetime)
 
 
 def test_other_pages_and_export_and_failed_searches_are_not_saved(world):

@@ -1203,7 +1203,7 @@
         "description": "Page 1 searches are recorded in the search history. Unknown parameters are ignored.",
         "parameters": [
           {
-            "description": "Free text over message, user, service, host and URL path (all words)",
+            "description": "Free text over message, user, service, host and URL path. Plain words allow message typos and a final prefix. Explicit query syntax is preserved.",
             "example": "invalid password",
             "in": "query",
             "name": "q",
@@ -1299,13 +1299,13 @@
             }
           },
           {
-            "description": "'-' means descending",
+            "description": "Defaults to relevance for plain text and -timestamp otherwise. A leading minus means descending for field sorts.",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
-              "default": "-timestamp",
               "enum": [
+                "relevance",
                 "timestamp",
                 "-timestamp",
                 "level",
@@ -1395,7 +1395,7 @@
         "description": "Cells starting with = + - @ are prefixed with a quote so spreadsheets never execute them.",
         "parameters": [
           {
-            "description": "Free text over message, user, service, host and URL path (all words)",
+            "description": "Free text over message, user, service, host and URL path. Plain words allow message typos and a final prefix. Explicit query syntax is preserved.",
             "example": "invalid password",
             "in": "query",
             "name": "q",
@@ -1491,13 +1491,13 @@
             }
           },
           {
-            "description": "'-' means descending",
+            "description": "Defaults to relevance for plain text and -timestamp otherwise. A leading minus means descending for field sorts.",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
-              "default": "-timestamp",
               "enum": [
+                "relevance",
                 "timestamp",
                 "-timestamp",
                 "level",
@@ -1545,7 +1545,7 @@
             "content": {
               "application/json": {
                 "example": {
-                  "detail": "'sort' must be one of timestamp, level, service (optionally prefixed with '-')",
+                  "detail": "'sort' must be relevance or one of timestamp, level, service (optionally prefixed with '-')",
                   "error": "Bad Request"
                 },
                 "schema": {
