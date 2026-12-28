@@ -67,11 +67,16 @@ def stored(ip):
     code = """
 import json, os, sys
 from pymongo import MongoClient
-with MongoClient(os.environ['MONGO_URL']) as client:
+with MongoClient(os.environ['MONGO_URL'], tz_aware=True) as client:
     db = client[os.environ['MONGO_DB']]
     query = {'source_ip': sys.argv[1]}
     scores = list(db.ml_shadow_scores.find(query))
+    beat = db.service_status.find_one({'_id': 'ml-shadow'})
+    model = db.ml_model.find_one({'_id': scores[0]['model_version']}) if scores else None
+    cycle = beat['details']['last_cycle'] if beat else {}
     print(json.dumps({
+        'loaded_at': model['loaded_at'].timestamp() if model else 0,
+        'scored_at': beat['heartbeat_at'].timestamp() if cycle.get('windows_scored') and not cycle.get('error') else 0,
         'scores': scores,
         'incidents': list(db.incidents.find(query, {'event_ids': 1})),
         'blocks': db.blocked_ips.count_documents(query),
@@ -224,7 +229,7 @@ def exercise(*, raw=False):
                 data=json.dumps(event) + "\n")
     query = urlencode({"ip": ip, "record": "false"})
 
-    def ready():
+    def ready(*, after=None):
         meta = get(f"/api/v1/files/{file_id}")
         logs = get(f"/api/v1/logs?{query}")
         if meta["status"] != "indexed" or logs["total"] != 6:
@@ -234,6 +239,8 @@ def exercise(*, raw=False):
         if raw and sum(row["event"]["dataset"] == "sentinelops.kafka_raw" for row in logs["items"]) != 5:
             raise RuntimeError("Expected five events from the raw Kafka input")
         result = stored(ip)
+        if after is not None and not (after < result["loaded_at"] <= result["scored_at"]):
+            return None
         if len(result["incidents"]) != 1 or result["blocks"] != 1 or not result["scores"]:
             return None
         if len(result["scores"]) != 1:
@@ -243,9 +250,9 @@ def exercise(*, raw=False):
         return score if score["features"] == expected else None
 
     initial = wait_for(ready)
-    restarted_at = datetime.now(UTC).isoformat()
+    restarted_at = datetime.now(UTC).timestamp()
     compose("restart", "ml-shadow")
-    wait_for(lambda: "Scored" in compose("logs", "--since", restarted_at, "ml-shadow") and ready())
+    wait_for(lambda: ready(after=restarted_at))
     final = stored(ip)
     if len(final["scores"]) != 1 or final["scores"][0]["_id"] != initial["_id"] or len(final["incidents"]) != 1:
         raise RuntimeError(f"Unexpected state after scorer restart: {final}")
