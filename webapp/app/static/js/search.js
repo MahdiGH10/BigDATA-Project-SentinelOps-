@@ -94,11 +94,12 @@
   }
 
   async function fetchPage(request, callback) {
-    const order = request.order[0] || { column: 0, dir: "desc" };
+    const order = request.order[0];
     const page = Math.floor(request.start / PAGE_SIZE) + 1;
     const params = filters();
+    if (order) params.set("sort", `${order.dir === "desc" ? "-" : ""}${SORTS[order.column]}`);
+    $("export").href = `/api/v1/logs/export?${params}`;
     params.set("page", String(page));
-    params.set("sort", `${order.dir === "desc" ? "-" : ""}${SORTS[order.column]}`);
     params.set("record", String(recordNext && page === 1));
     recordNext = false;
     $("summary").textContent = "";
@@ -122,7 +123,7 @@
     }
     table = new DataTable("#results", {
       serverSide: true, processing: true, searching: false, lengthChange: false, pageLength: PAGE_SIZE, autoWidth: false,
-      order: [[0, "desc"]], ajax: fetchPage,
+      order: [], ajax: fetchPage,
       columns: [
         column((e) => text(SO.dateTime(e["@timestamp"])), true),
         column((e) => SO.levelBadge(e.log?.level), true),

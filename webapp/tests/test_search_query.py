@@ -34,20 +34,37 @@ def test_full_filter_set_exact_dsl():
     req = build(q="failed password", level="error,critical", service="ssh,vpn", ip="203.0.113.7", user="alice",
                 outcome="failure", file_id="a" * 32, sort="service",
                 **{"from": "2026-11-20", "to": "2026-11-21"})
-    assert req["query"] == {"bool": {
-        "filter": [
-            {"range": {"@timestamp": {"gte": "2026-11-20T00:00:00.000Z", "lte": "2026-11-21T23:59:59.999Z"}}},
-            {"terms": {"log.level": ["ERROR", "CRITICAL"]}},
-            {"terms": {"service.name": ["ssh", "vpn"]}},
-            {"term": {"source.ip": "203.0.113.7"}},
-            {"term": {"user.name": "alice"}},
-            {"term": {"event.outcome": "failure"}},
-            {"term": {"file.id": "a" * 32}},
-        ],
-        "must": [{"simple_query_string": {"query": "failed password", "fields": SEARCH_FIELDS,
-                                          "default_operator": "and", "lenient": True}}],
-    }}
+    assert req["query"]["bool"]["filter"] == [
+        {"range": {"@timestamp": {"gte": "2026-11-20T00:00:00.000Z", "lte": "2026-11-21T23:59:59.999Z"}}},
+        {"terms": {"log.level": ["ERROR", "CRITICAL"]}},
+        {"terms": {"service.name": ["ssh", "vpn"]}},
+        {"term": {"source.ip": "203.0.113.7"}},
+        {"term": {"user.name": "alice"}},
+        {"term": {"event.outcome": "failure"}},
+        {"term": {"file.id": "a" * 32}},
+    ]
     assert req["sort"] == [{"service.name": {"order": "asc"}}, {"event.id": {"order": "asc"}}]
+
+
+def test_plain_search_ranks_exact_results_above_message_alternatives():
+    request = build(q="failed logi")
+    clause = request["query"]["bool"]["must"][0]["bool"]
+    assert clause["minimum_should_match"] == 1
+    exact, fallback = (entry["constant_score"] for entry in clause["should"])
+    assert exact["boost"] == 2
+    assert exact["filter"]["simple_query_string"]["fields"] == SEARCH_FIELDS
+    first, last = fallback["filter"]["bool"]["filter"]
+    assert all(term["bool"]["minimum_should_match"] == 1 for term in (first, last))
+    assert len(first["bool"]["should"]) == 2
+    assert last["bool"]["should"][-1] == {"match_bool_prefix": {"message": "logi"}}
+    assert request["sort"] == [
+        {"_score": {"order": "desc"}}, {"@timestamp": {"order": "desc"}}, {"event.id": {"order": "asc"}},
+    ]
+
+
+@pytest.mark.parametrize("text", ["login~1", '"login failed"', "AUTH-01", "id"])
+def test_explicit_syntax_and_short_words_keep_standard_query(text):
+    assert build(q=text)["query"]["bool"]["must"][0]["simple_query_string"]["query"] == text
 
 
 def test_paging_offsets():
