@@ -2,7 +2,7 @@ name: Auth detection
 
 on:
   pull_request:
-    branches: [develop, feat/SCRUM-57-kafka-replay, feat/SCRUM-58-worker-integration]
+    branches: [develop, feat/SCRUM-57-kafka-replay, feat/SCRUM-58-worker-integration, feat/SCRUM-40-ops-monitoring]
     paths:
       - ".github/workflows/auth-detection.yml"
       - "compose/*.yml"
