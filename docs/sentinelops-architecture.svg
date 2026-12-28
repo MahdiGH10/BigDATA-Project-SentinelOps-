@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1160" viewBox="0 0 1440 1160" role="img" aria-labelledby="title description">
+  <title id="title">SentinelOps — architecture et flux de données</title>
+  <desc id="description">Les fichiers déposés par Flask passent par le volume d’import vers Logstash. Le simulateur envoie les événements soit directement à Logstash (TCP), soit, avec le profil Kafka, dans le topic security-raw.v1. Logstash normalise puis publie dans security-events.v1, lu par l’indexeur Logstash (Elasticsearch) et par le worker de détection (MongoDB). Sans Kafka, Logstash écrit directement dans Elasticsearch. Un scoreur ML optionnel lit Elasticsearch et écrit des scores d’observation dans MongoDB. Le réconciliateur compare les compteurs Elasticsearch aux métadonnées MongoDB. Redis met les statistiques en cache. Kibana lit Elasticsearch. Docker Compose est le déploiement actuel. Kubernetes est une cible de staging proposée.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 4.5L0 9Z" fill="#477187"/></marker>
+    <style>
+      text{font-family:Inter,system-ui,sans-serif;fill:#112638}
+      .headline{font-size:36px;font-weight:750}.sub{font-size:17px;fill:#466073}
+      .section{font-size:15px;letter-spacing:1px;font-weight:700;fill:#3c5c70}
+      .name{font-size:19px;font-weight:700}.small{font-size:14px;fill:#355368}
+      .node{fill:white;stroke:#afc1ce;stroke-width:1.5}.store{fill:#e8f5f8;stroke:#7aa8b6;stroke-width:1.5}
+      .hot{fill:#e6f2ee;stroke:#4f9a85;stroke-width:2}
+      .flow{stroke:#477187;stroke-width:2;fill:none;marker-end:url(#arrow)}
+      .optional{stroke-dasharray:7 5}.note{fill:#f9f5ec;stroke:#cdb582;stroke-width:1.5}
+      .label{font-size:13px;fill:#355368;paint-order:stroke;stroke:#f5f8fa;stroke-width:5px;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect width="1440" height="1160" fill="#f5f8fa"/>
+  <rect x="0" y="0" width="1440" height="9" fill="#1d5c73"/>
+  <text x="52" y="62" class="headline">SentinelOps · Architecture système</text>
+  <text x="52" y="94" class="sub">Scénario C · Collecte, recherche et détection des événements de sécurité</text>
+
+  <rect x="42" y="130" width="1356" height="725" rx="22" fill="#eef3f6" stroke="#9eb4c3"/>
+  <text x="64" y="160" class="section">DÉPLOIEMENT ACTUEL · DOCKER COMPOSE</text>
+  <text x="1376" y="160" text-anchor="end" class="small">Accès local : Flask :8000 · Kibana :5601</text>
+
+  <rect class="optional" x="580" y="205" width="510" height="238" rx="15" fill="#f6fafb" stroke="#7aa8b6" stroke-width="1.5"/>
+  <text class="section" x="598" y="431">PROFIL KAFKA · ACTIVATION OPTIONNELLE</text>
+
+  <g class="flow">
+    <path d="M264 247H320"/>
+    <path d="M264 372H320"/>
+    <path class="optional" d="M154 215V185H710V215"/>
+    <path d="M600 262H540"/>
+    <path d="M540 370H600"/>
+    <path d="M820 345H845V250H870"/>
+    <path d="M820 380H870"/>
+    <path d="M1070 250H1110"/>
+    <path d="M480 405V462H1130V310"/>
+    <path d="M154 540V404"/>
+    <path d="M244 580H320"/>
+    <path d="M114 700V620"/>
+    <path d="M214 620V660H930V620"/>
+    <path d="M970 410V540"/>
+    <path d="M830 580H870"/>
+    <path d="M1110 580H1070"/>
+    <path d="M1200 310V540"/>
+    <path d="M1330 690V310"/>
+    <path d="M1240 790V760"/>
+  </g>
+
+  <g>
+    <rect class="node" x="64" y="215" width="200" height="64" rx="10"/>
+    <text class="name" x="82" y="241">Simulateur</text><text class="small" x="82" y="263">Événements synthétiques</text>
+    <rect class="node" x="64" y="340" width="200" height="64" rx="10"/>
+    <text class="name" x="82" y="366">Volume d’import</text><text class="small" x="82" y="388">/data/watch · atomique</text>
+
+    <rect class="node" x="320" y="215" width="220" height="190" rx="10"/>
+    <text class="name" x="338" y="244">Logstash 8</text><text class="small" x="338" y="267">Parseur partagé</text>
+    <text class="small" x="338" y="297">Entrées : CSV · JSONL · TXT</text><text class="small" x="338" y="319">TCP :5044 · Kafka (profil)</text>
+    <text class="small" x="338" y="349">Normalisation · GeoIP</text><text class="small" x="338" y="371">Rejets · ID d’événement</text>
+
+    <rect class="hot" x="600" y="215" width="220" height="82" rx="10"/>
+    <text class="name" x="618" y="243">Kafka · brut</text><text class="small" x="618" y="265">security-raw.v1</text>
+    <text class="small" x="618" y="285">Entrée live · tampon</text>
+    <rect class="node" x="600" y="330" width="220" height="82" rx="10"/>
+    <text class="name" x="618" y="358">Kafka · normalisé</text><text class="small" x="618" y="380">security-events.v1</text>
+    <text class="small" x="618" y="400">Un broker · relecture</text>
+    <rect class="node" x="870" y="215" width="200" height="70" rx="10"/>
+    <text class="name" x="888" y="243">Indexeur Logstash</text><text class="small" x="888" y="266">Écriture par ID stable</text>
+    <rect class="node" x="870" y="330" width="200" height="80" rx="10"/>
+    <text class="name" x="888" y="358">Worker détection</text><text class="small" x="888" y="381">5 échecs → bloc simulé</text>
+    <text class="small" x="888" y="400">Pays interdit → incident</text>
+
+    <rect class="store" x="1110" y="215" width="260" height="95" rx="10"/>
+    <text class="name" x="1130" y="243">Elasticsearch 8</text><text class="small" x="1130" y="266">Index journaliers · mapping strict</text>
+    <text class="small" x="1130" y="288">security-logs-*</text>
+
+    <rect class="node" x="64" y="540" width="180" height="80" rx="10"/>
+    <text class="name" x="82" y="566">Flask 3</text><text class="small" x="82" y="587">Interface Jinja · API</text>
+    <text class="small" x="82" y="607">Lit ES · Mongo · Redis</text>
+    <rect class="store" x="320" y="540" width="200" height="80" rx="10"/>
+    <text class="name" x="338" y="568">Redis 7</text><text class="small" x="338" y="590">Cache stats · TTL 30 s</text>
+    <rect class="optional" x="590" y="540" width="240" height="80" rx="10" fill="#f9f5ec" stroke="#cdb582" stroke-width="1.5"/>
+    <text class="name" x="608" y="566">Scoreur ML · ombre</text><text class="small" x="608" y="587">Profil ml-shadow · optionnel</text>
+    <text class="small" x="608" y="607">Lit ES · écrit MongoDB</text>
+    <rect class="store" x="870" y="540" width="200" height="80" rx="10"/>
+    <text class="name" x="888" y="566">MongoDB 7</text><text class="small" x="888" y="587">Imports · recherches</text>
+    <text class="small" x="888" y="607">Incidents · blocs · scores</text>
+    <rect class="node" x="1110" y="540" width="180" height="80" rx="10"/>
+    <text class="name" x="1128" y="566">Réconciliateur</text><text class="small" x="1128" y="587">Compte par file.id</text>
+    <text class="small" x="1128" y="607">Statut d’import réel</text>
+    <rect class="node" x="1110" y="690" width="260" height="70" rx="10"/>
+    <text class="name" x="1130" y="718">Kibana 8</text><text class="small" x="1130" y="741">Cinq tableaux en lecture seule</text>
+
+    <rect class="node" x="64" y="700" width="180" height="38" rx="9"/><text class="small" x="154" y="724" text-anchor="middle">Navigateur · :8000</text>
+    <rect class="node" x="1110" y="790" width="260" height="38" rx="9"/><text class="small" x="1240" y="814" text-anchor="middle">Navigateur · :5601</text>
+
+    <text class="label" x="292" y="239" text-anchor="middle">TCP</text>
+    <text class="label" x="430" y="179" text-anchor="middle">Live avec profil Kafka</text>
+    <text class="label" x="700" y="455" text-anchor="middle">Sans Kafka : Logstash indexe directement</text>
+    <text class="label" x="560" y="653" text-anchor="middle">Métadonnées et historique</text>
+    <text class="label" x="168" y="476">Upload</text>
+    <text class="label" x="1207" y="500">Compte</text>
+    <text class="label" x="1337" y="500">Requêtes</text>
+  </g>
+
+  <rect class="note" x="42" y="878" width="662" height="124" rx="13"/>
+  <text x="64" y="908" class="section">CHEMIN LIVE · KAFKA EN ENTRÉE (REVUE)</text>
+  <text x="64" y="935" class="small">Simulateur → security-raw.v1 → Logstash → security-events.v1 → indexeur et worker.</text>
+  <text x="64" y="958" class="small">Kafka garde les événements si Logstash s’arrête, puis les rejoue avec les mêmes IDs.</text>
+  <text x="64" y="981" class="small">Il ne génère pas les logs et ne rafraîchit pas les graphiques : Elasticsearch le fait.</text>
+  <rect class="node" x="725" y="878" width="673" height="124" rx="13"/>
+  <text x="747" y="908" class="section">GARANTIES ET LIMITES</text>
+  <text x="747" y="935" class="small">Relecture : 1 000 événements retrouvés, zéro doublon. Un seul broker : pas de réplication.</text>
+  <text x="747" y="958" class="small">Le statut d’import vient des compteurs Elasticsearch. Redis accélère les agrégations.</text>
+  <text x="747" y="981" class="small">Isolation Forest : mode ombre. 0/20 incidents détectés contre 20/20 pour la règle.</text>
+  <rect class="node optional" x="42" y="1025" width="1356" height="108" rx="13"/>
+  <text x="64" y="1055" class="section">CIBLE PROPOSÉE · KUBERNETES STAGING</text>
+  <text x="64" y="1084" class="small">Réutiliser les mêmes images pour Flask, Logstash et les workers. Les bases et Kafka gardent des volumes persistants.</text>
+  <text x="64" y="1109" class="small">Flask et Logstash partagent un volume d’import pour conserver le déplacement atomique. Planifier des tests après redémarrage des pods.</text>
+</svg>

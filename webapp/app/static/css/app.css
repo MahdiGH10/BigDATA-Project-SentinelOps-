@@ -107,3 +107,33 @@ body.kibana-shell {
 @media (max-width: 640px) {
   .kibana-shell > .flex > #sidebar { position: absolute; z-index: 10; min-height: 10rem; }
 }
+
+/* SOC overview uses the same dark workspace as the Kibana views. */
+.soc-workspace { display: grid; gap: 1rem; color: #e6edf3; }
+.soc-heading, .soc-status, .soc-panel-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.soc-heading h1 { font-size: clamp(1.65rem, 3vw, 2.15rem); font-weight: 700; letter-spacing: -.025em; }
+.soc-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.soc-status { padding: .65rem .85rem; border: 1px solid #29443e; border-radius: .5rem; background: #162824; color: #a5d5c3; font-size: .8125rem; }
+.soc-workspace select, .soc-workspace .btn-secondary { padding: .4rem .65rem; border: 1px solid #394955; border-radius: .4rem; background: #121b24; color: #e6edf3; }
+.soc-workspace .btn-primary { background: #8bc8dd; color: #0a1822; }
+.soc-kpis, .soc-panels { display: grid; gap: .9rem; }
+.soc-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.soc-workspace .card { background: #121920; border-color: #28343f; min-width: 0; }
+.soc-kpis p, .soc-panel-heading p, .soc-chart-filter { color: #a8b8c5; font-size: .8125rem; }
+.soc-kpis strong { display: block; margin-top: .4rem; font-size: clamp(1.5rem, 3vw, 2rem); font-variant-numeric: tabular-nums; }
+.soc-panel-heading { padding-bottom: .75rem; margin-bottom: .65rem; border-bottom: 1px solid #27333e; }
+.soc-panel-heading h2 { font-weight: 650; }
+.soc-panel-heading a, .soc-ip-list a { color: #a0d9eb; text-decoration: underline; text-underline-offset: .2em; }
+.soc-chart { position: relative; height: 15rem; }
+.soc-chart-compact { height: 12rem; }
+.soc-chart-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .75rem; }
+.soc-ip-list { list-style: none; margin: 0; padding: 0; }
+.soc-ip-list li { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem .25rem; border-bottom: 1px solid #27333e; font-variant-numeric: tabular-nums; }
+.soc-ip-list a { overflow-wrap: anywhere; }
+.soc-workspace .data-table th { background: #1b2732; color: #cbd5e1; }
+.soc-workspace .data-table td { border-color: #27333e; color: #e6edf3; }
+.soc-workspace .data-table tbody tr:hover { background: #1c2b36; }
+.soc-workspace .table-wrap { overflow-x: auto; }
+@media (min-width: 1150px) {
+  .soc-panels { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
