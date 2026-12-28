@@ -243,6 +243,8 @@ def make_senders(settings: Settings) -> dict[str, Any]:
 # ---- outbox ------------------------------------------------------------------------------------------------------------
 def setup(db: Any) -> None:
     n = db["notifications"]
+    db["incidents"].create_index([("created_at", 1), ("_id", 1)])
+    n.create_index("incident_id")
     n.create_index([("status", 1), ("next_attempt_at", 1)])
     n.create_index([("rule", 1), ("source_ip", 1), ("channel", 1), ("incident_created_at", -1)])
     n.create_index("expires_at", expireAfterSeconds=0)
@@ -266,7 +268,19 @@ def enqueue_missing(db: Any, settings: Settings, now: datetime) -> int:
     if not channels:
         return 0
     created = 0
-    incidents = db["incidents"].find({"created_at": {"$gte": now - ENQUEUE_LOOKBACK}}).sort("created_at", 1).limit(500)
+    # Apply the batch limit after excluding incidents with all channels recorded.
+    # Otherwise a full first batch prevents newer incidents from ever being queued.
+    incidents = db["incidents"].aggregate([
+        {"$match": {"created_at": {"$gte": now - ENQUEUE_LOOKBACK}}},
+        {"$sort": {"created_at": 1, "_id": 1}},
+        {"$lookup": {
+            "from": "notifications", "localField": "_id", "foreignField": "incident_id",
+            "pipeline": [{"$project": {"channel": 1, "_id": 0}}], "as": "deliveries",
+        }},
+        {"$match": {"$expr": {"$not": [{"$setIsSubset": [list(channels), "$deliveries.channel"]}]}}},
+        {"$limit": 500},
+        {"$unset": "deliveries"},
+    ])
     for incident in incidents:
         for channel in channels:
             row_id = f"{incident['_id']}:{channel}"
