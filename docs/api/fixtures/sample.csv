@@ -1,0 +1,11 @@
+ts,level,service,host_name,action,outcome,src_ip,user,dst_port,url_path,msg
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user0,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user1,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user2,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user3,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user4,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user5,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user6,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user7,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user8,443,/login,postman fixture
+2026-12-08T00:00:00Z,INFO,auth,lab,login,success,192.0.2.26,user9,443,/login,postman fixture

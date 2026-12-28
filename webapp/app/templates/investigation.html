@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Investigation{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/incidents.css') }}">{% endblock %}
+{% block crumbs %}<li>/</li><li><a href="{{ url_for('pages.incidents') }}">Incidents</a></li><li>/</li><li aria-current="page">Investigation</li>{% endblock %}
+{% block content %}
+<div class="incident-workspace">
+  <h1>Investigation</h1>
+  <p><a href="{{ url_for('pages.incidents') }}">← Retour aux incidents</a></p>
+  <section class="incident-panel incident-banner">
+    <h2>{{ 'Tentatives de connexion répétées' if incident.rule == 'failed-logins-per-ip' else incident.rule }}</h2>
+    <p class="incident-muted">{{ 'À qualifier' if incident.status == 'open' else incident.status }} · {{ {'low': 'Faible', 'medium': 'Moyenne', 'high': 'Élevée', 'critical': 'Critique'}.get(incident.severity, incident.severity) }}{% if incident.simulated %} · Incident simulé{% endif %}</p>
+  </section>
+  <div class="incident-detail-grid">
+    <section class="incident-panel incident-context">
+      <h2>Contexte de sécurité</h2>
+      <dl><div><dt>IP source</dt><dd>{{ incident.source_ip }}</dd></div>
+        <div><dt>Règle déclenchée</dt><dd>{{ incident.rule }}</dd></div>
+        <div><dt>Début de fenêtre (UTC)</dt><dd>{{ incident.window_start }}</dd></div>
+        <div><dt>Fin de fenêtre (UTC)</dt><dd>{{ incident.window_end }}</dd></div></dl>
+    </section>
+    <section class="incident-panel incident-timeline">
+      <h2>Chronologie</h2>
+      <p>Incident enregistré</p>
+      <p class="incident-muted">{{ incident.created_at }} UTC</p>
+      <p>{{ event_ids | length }} événements associés</p>
+    </section>
+    <section class="incident-panel incident-table-panel" aria-labelledby="evidence-heading">
+      <h2 id="evidence-heading">Événements associés</h2>
+      {% if evidence_unavailable %}<p class="incident-footnote" role="status">Recherche des logs indisponible. Les identifiants de preuve restent visibles.</p>{% endif %}
+      <div class="incident-table-wrap">
+        <table>
+          <thead><tr><th scope="col">Heure</th><th scope="col">Niveau</th><th scope="col">Source</th><th scope="col">Message</th></tr></thead>
+          <tbody>
+          {% for event_id in event_ids %}
+            {% set log = evidence.get(event_id) %}
+            <tr>
+              {% if log %}
+                <td><a href="{{ url_for('logs.get_one', log_id=event_id) }}" title="{{ event_id }}">{{ log.get('@timestamp', event_id) }}</a></td>
+                <td>{{ log.get('log', {}).get('level', '—') }}</td><td>{{ log.get('service', {}).get('name', '—') }}</td><td>{{ log.get('message', '—') }}</td>
+              {% else %}
+                <td colspan="4"><span class="incident-evidence-id">{{ event_id }}</span> · {{ 'Recherche indisponible' if evidence_unavailable else 'Log introuvable ou pas encore indexé' }}</td>
+              {% endif %}
+            </tr>
+          {% else %}
+            <tr><td colspan="4">Aucun identifiant de preuve.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

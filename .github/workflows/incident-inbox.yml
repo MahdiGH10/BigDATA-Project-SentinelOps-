@@ -1,0 +1,19 @@
+name: Incident inbox
+on:
+  pull_request:
+    branches: [feat/SCRUM-58-auth-detection, develop]
+    paths:
+      - ".github/workflows/incident-inbox.yml"
+      - "webapp/**"
+permissions:
+  contents: read
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r webapp/requirements.txt -r scripts/requirements.txt
+      - run: cd webapp && pytest -q

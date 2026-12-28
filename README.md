@@ -109,3 +109,65 @@ After changing the API: `cd webapp && python -m app.openapi > ../docs/api/openap
 | `docs/ENVIRONMENTS.md`, `docs/GIT_WORKFLOW.md` | environments and branching model |
 
 Only ports 8000 and 5601 are published (localhost). ES security is disabled for local development only.
+
+## Optional Kafka streaming and replay
+
+Add `-f compose/kafka.yml` to the normal Compose arguments to route the four
+normalized Logstash inputs through `security-events.v1`. A separate
+`logstash-indexer` service reads that topic and writes the existing
+`security-logs-*` indices. It uses the event ID generated before Kafka as the
+Elasticsearch document ID so replay updates the same document. The upload
+reconciler still verifies progress from Elasticsearch.
+
+For an isolated recovery demo, run the following from the repository root.
+Keep traffic generators off the scratch project while the check runs.
+
+```bash
+mkdir -p data/staging data/watch/{csv,json,txt}
+ES_HEAP=512m LS_HEAP=384m WEB_PORT=18057 docker compose \
+  -p sentinelops-kafka-check --env-file .env.example \
+  -f docker-compose.yml -f compose/kafka.yml \
+  up -d --build --wait --wait-timeout 240 logstash logstash-indexer webapp reconciler
+
+python3 scripts/check_kafka_recovery.py
+```
+
+The script stops the scratch indexer, sends 1,000 events, waits for Kafka to
+hold them and then starts the indexer. It checks Elasticsearch IDs against
+Kafka and measures restart to search visibility. It rewinds the scratch
+consumer group and confirms Elasticsearch updates those same documents.
+Stop the scratch services with the same Compose prefix and
+`stop` to keep the volumes and offsets for inspection.
+
+The local broker has one partition and one replica. Events are retained for
+up to about 24 hours or 256 MiB per partition, subject to segment cleanup.
+Recovery covers events already accepted by Kafka while data still exists in
+that topic. The simulator's TCP input has no end-to-end acknowledgement.
+
+## Optional authentication detection worker
+
+Add `-f compose/detection.yml` after the Kafka overlay. The worker listens to
+`security-events.v1` in its own Kafka consumer group. Five distinct failed
+`login` events for one IP in a fixed UTC window create one simulated incident
+in MongoDB, with the five Elasticsearch event IDs as evidence. Windows default
+to 300 seconds and can be changed with `DETECTION_WINDOW_SECONDS`
+(1–3600). A burst split across two windows can fall below the threshold in both.
+
+The worker retains short-term counting state for 48 hours after each window
+ends and ignores events older than 48 hours. Incidents persist independently.
+The detector commits its Kafka offset after MongoDB acknowledges the writes.
+Replay neither adds evidence twice nor resets an incident's status. The worker
+has no access to firewall controls.
+
+To try the rule in an isolated Kafka and MongoDB project using synthetic
+normalized events, run from the repo root:
+
+```bash
+docker compose -p sentinelops-detection-check --env-file .env.example \
+  -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml \
+  up -d --build --wait --wait-timeout 180 auth-detector
+python3 scripts/check_auth_detection.py
+```
+
+The check deliberately stops the scratch worker and rewinds its consumer
+group twice. Run it without other producers on the scratch project.

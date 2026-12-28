@@ -28,7 +28,8 @@ services:
     volumes:
       - ./elk/elasticsearch/security-logs-template.json:/init/template.json:ro
     entrypoint: >
-      bash -c "curl -fsS -X PUT http://elasticsearch:9200/_index_template/security-logs
+      bash -c "curl -fsS --retry 18 --retry-connrefused --retry-delay 2 --connect-timeout 3
+      -X PUT http://elasticsearch:9200/_index_template/security-logs
       -H 'Content-Type: application/json' -d @/init/template.json && echo ' template installed'"
     restart: "no"
     networks: [backend]

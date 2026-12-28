@@ -31,6 +31,15 @@ logs:             ## make logs s=logstash
 test:
 	cd webapp && python -m pytest -q
 
+.PHONY: test-integration test-cov
+INTEGRATION_BASE_URL ?= http://localhost:8000
+
+test-integration:
+	cd webapp && INTEGRATION_BASE_URL=$(INTEGRATION_BASE_URL) python -m pytest -qs tests/integration
+
+test-cov:
+	cd webapp && python -m pytest -q --cov=app --cov-fail-under=85 --cov-report=term-missing --cov-report=html
+
 seed:             ## regenerate synthetic samples
 	python3 scripts/gen_logs.py --out data/samples --n 2000
 
@@ -50,7 +59,9 @@ config-all:       ## validate every environment's compose config (used by CI)
 	docker compose --env-file .env.example -f docker-compose.yml -f compose/dev.yml config -q
 	docker compose --env-file env/staging.env.example -f docker-compose.yml -f compose/staging.yml config -q
 	docker compose --env-file env/prod.env.example -f docker-compose.yml -f compose/prod.yml config -q
-	@echo "OK: dev, staging, prod compose configs are valid"
+	docker compose --env-file .env.example -f docker-compose.yml -f compose/kafka.yml config -q
+	docker compose --env-file .env.example -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml config -q
+	@echo "OK: dev, staging, prod, Kafka and detection compose configs are valid"
 
 hooks:
 	git config core.hooksPath .githooks && chmod +x .githooks/*
