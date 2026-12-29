@@ -4,9 +4,8 @@ import json
 import re
 import time
 from pathlib import Path
-from urllib.request import urlopen
 
-from check_kafka_recovery import COMPOSE, compose, end_offset, kafka, wait_for
+from check_kafka_recovery import COMPOSE, compose, end_offset, kafka, signed_in_opener, wait_for
 
 RAW_TOPIC = "security-raw.v1"
 RAW_GROUP = "sentinelops-raw-normalizer"
@@ -46,7 +45,8 @@ def check_kibana():
     ))
     if not imported["success"]:
         raise RuntimeError(f"Kibana import failed: {imported}")
-    with urlopen(WEB + "/kibana?period=15m", timeout=10) as response:
+    session = signed_in_opener(WEB)
+    with session.open(WEB + "/kibana?period=15m", timeout=10) as response:
         html = response.read().decode()
     if "sentinelops-security-authentication" not in html or "now-15m" not in html:
         raise RuntimeError("The application did not embed the imported authentication dashboard")

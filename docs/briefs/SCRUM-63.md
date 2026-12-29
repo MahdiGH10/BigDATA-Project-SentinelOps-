@@ -9,9 +9,15 @@ Scope: this brief and the PyMongo pins in webapp/requirements.txt,
 worker/requirements.txt and ml/requirements.txt. Keep the dependency review
 policy and the MongoDB 7 service unchanged.
 
+The Kafka source check also needs to sign in before requesting the protected
+Kibana page. Use the existing session helper in scripts/check_kafka_source.py
+and a temporary auditor in .github/workflows/kafka-source.yml. Keep the
+dashboard access rules and replay assertions intact.
+
 ## Done when
 
 - [ ] All three services install the same patched driver.
 - [ ] Web and worker tests, Compose validation and the shadow image tests pass.
 - [ ] The integrated PR passes dependency review and its live pipeline checks.
+- [ ] The source check verifies the authenticated 15-minute embed.
 - [ ] Record the tested commit and results in SCRUM-63 and SCRUM-54.

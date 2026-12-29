@@ -37,6 +37,15 @@ jobs:
             -f docker-compose.yml -f compose/kafka.yml)
           "${dc[@]}" up -d --build --wait --wait-timeout 300 logstash logstash-indexer webapp kibana
           "${dc[@]}" --profile sim build sim
+      - name: Create a temporary auditor for the dashboard check
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "CHECK_USERNAME=source-check" >> "$GITHUB_ENV"
+          echo "CHECK_PASSWORD=$password" >> "$GITHUB_ENV"
+          printf '%s\n' "$password" | docker compose -p sentinelops-kafka-source-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml \
+            exec -T webapp flask --app app:create_app users create --username source-check --role auditor --password-stdin
       - name: Verify raw Kafka buffering, replay and dashboard wiring
         run: python3 scripts/check_kafka_source.py
       - name: Print pipeline logs on failure
