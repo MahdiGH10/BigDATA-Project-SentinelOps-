@@ -81,6 +81,9 @@ Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · Ope
 
 | Endpoint | What it does |
 |---|---|
+| `GET /api/v1/auth/session` | Who is signed in, plus the CSRF token to send on writes |
+| `POST /api/v1/auth/login` | Sign in (JSON `username`, `password`); sets the session cookie |
+| `POST /api/v1/auth/logout` | Sign out |
 | `POST /api/v1/files/validate` | Check a log file and preview 10 rows; stores nothing |
 | `POST /api/v1/files` | Upload CSV / JSONL / TXT; Logstash ingests it (202 + id) |
 | `GET /api/v1/files` | Uploads, newest first (`page`, `page_size`, `status`) |
@@ -90,10 +93,66 @@ Interactive documentation (Swagger UI): **http://localhost:8000/apidocs** · Ope
 | `GET /api/v1/logs/{log_id}` | One event |
 | `GET /api/v1/search-history` | Recent searches |
 | `GET /api/v1/stats` | Overview KPIs and chart series (`days`) |
+| `GET /api/v1/alerts/health` | Is alerting working: checks, channels, delivery, what is missing (`summary=1` for the badge) |
+| `GET /api/v1/alerts/stats` | Incidents per day, top rules, MTTA and MTTR (`days`) |
+| `GET /api/v1/alerts/notifications` | Recent notifications with attempts and errors |
+| `GET /api/v1/alerts/notifications/{notification_id}` | One notification |
+| `POST /api/v1/alerts/notifications/test` | Send a test through the real delivery path (admin) |
+| `GET /api/v1/incidents` | Incidents, newest first (`status`, `severity`) |
+| `GET /api/v1/incidents/{incident_id}` | One incident with its timeline |
+| `POST /api/v1/incidents/{incident_id}/acknowledge` | Take it in charge |
+| `POST /api/v1/incidents/{incident_id}/resolve` | Resolve it, with an optional note |
+| `POST /api/v1/incidents/{incident_id}/comments` | Add a comment |
+| `GET /api/v1/ml/overview` | Is the model doing its job: verdict, checks, charts (`hours`) |
+| `GET /api/v1/ml/window` | Drill down into one scored window (`ip`, `start`) |
+| `GET /api/v1/reports` | Reports generated so far (audit trail) |
+| `GET /api/v1/reports/compliance/preview` | The figures a report would contain (`kind`, `period`) |
+| `GET /api/v1/reports/compliance` | Monthly compliance PDF (`month=YYYY-MM`) |
+| `POST /api/v1/reports/compliance` | Generate the PDF (`kind` daily or monthly, `period`) |
 | `GET /health` | Elasticsearch, MongoDB, Redis and Logstash status with latency |
 
-Errors are JSON `{error, detail}`. There is **no authentication or rate limiting yet** (SCRUM-32 / SCRUM-33); only run this locally.
+Errors are JSON `{error, detail}`. Everything except `/health`, the documentation and the sign-in calls needs a session (401 without
+one, 403 when the role lacks the permission or the CSRF token is missing). There is **no rate limiting yet** (SCRUM-33).
 After changing the API: `cd webapp && python -m app.openapi > ../docs/api/openapi.json`.
+
+## Accounts and roles
+There is no sign-up. An operator creates accounts; the password is typed at a hidden prompt (or piped with `--password-stdin`), never
+passed as an argument:
+
+```sh
+docker compose exec webapp flask --app app:create_app users create --username alice --role admin
+docker compose exec webapp flask --app app:create_app users --help     # set-password, set-role, deactivate, activate, list
+```
+
+| Role | Can |
+|---|---|
+| `admin` | Everything an analyst can, plus manage alert rules |
+| `analyst` | Search and export logs, import files, read stats and Kibana, work incidents; reads alert rules |
+| `auditor` | Read and export logs, read stats, uploads, incidents and Kibana; changes nothing |
+
+Search history is private: each user sees only their own. Sessions last 8 hours; deactivating an account or changing its role applies on
+its next request. Set `SESSION_COOKIE_SECURE=1` once the app is served over HTTPS. Outside `APP_ENV=dev` the app refuses to start with
+a placeholder or short `FLASK_SECRET_KEY`. Kibana on port 5601 and the data services are **not** behind this sign-in (they stay on the
+local network); the full policy is in [`docs/briefs/SCRUM-32.md`](docs/briefs/SCRUM-32.md).
+
+## Alerting, ML monitoring and reports
+The full pipeline with alerting and the shadow model is the base stack plus four overlay files:
+
+```sh
+dc="docker compose --env-file .env -f docker-compose.yml -f compose/dev.yml -f compose/kafka.yml -f compose/detection.yml -f compose/alerting.yml -f compose/ml-shadow.yml --profile ml-shadow"
+$dc up -d --build
+```
+
+| Page | What it answers |
+|---|---|
+| `/alerts` | Does alerting work? Detector and notifier heartbeats, Kafka lag, channels, delivery, response time, and what is still missing. Administrators can send a test e-mail or webhook. |
+| `/incidents` | Acknowledge, resolve and comment; every action records who and when. |
+| `/ml` | Is the model doing its job? Verdict, agreement with the rule engine, drift, offline benchmark, anomalies with drill-down. The model creates no alert. |
+| `/reports` | Daily or monthly PDF (aggregates only), with an audit trail. Also: `flask --app app:create_app reports generate --kind monthly --period 2026-11 --out r.pdf`. |
+
+Notifications: by default e-mail goes to Mailpit (inbox at http://127.0.0.1:8025, this machine only) and webhooks to a local sink, so
+nothing leaves your machine. Set `NOTIFY_SMTP_*`, `NOTIFY_WEBHOOK_URL` and `NOTIFY_WEBHOOK_FORMAT` (generic, slack, discord, teams) in
+`.env` for real channels; `NOTIFY_COOLDOWN_SECONDS` (900) silences repeats for the same rule and IP.
 
 ## Repo
 | Path | What |

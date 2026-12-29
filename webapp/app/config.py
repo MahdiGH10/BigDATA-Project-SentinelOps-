@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 
 class Config:
@@ -6,6 +7,12 @@ class Config:
     KIBANA_PORT = int(os.getenv("KIBANA_PORT", "5601"))
     KIBANA_INTERNAL_URL = os.getenv("KIBANA_INTERNAL_URL", "http://kibana:5601")
     SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "dev-only-change-me")
+    # sign-in (SCRUM-32): signed session cookie, 8 hours from sign-in; set SESSION_COOKIE_SECURE=1 once served over HTTPS
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+    SESSION_REFRESH_EACH_REQUEST = False
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "0") == "1"
     ES_URL = os.getenv("ES_URL", "http://localhost:9200")
     MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
     MONGO_DB = os.getenv("MONGO_DB", "sentinelops")

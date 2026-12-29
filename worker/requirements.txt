@@ -1,2 +1,2 @@
 confluent-kafka==2.16.2
-pymongo==4.8.0
+pymongo==4.18.3

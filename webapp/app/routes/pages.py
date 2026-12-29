@@ -8,6 +8,7 @@ from elasticsearch import ApiError
 from flask import Blueprint, abort, current_app, render_template, request
 from pymongo.errors import PyMongoError
 
+from ..auth import can_access_endpoint
 from ..extensions import es, mongo
 
 bp = Blueprint("pages", __name__)
@@ -29,6 +30,9 @@ KIBANA_PERIODS = {"15m": "15 min", "24h": "24 h", "7d": "7 jours", "30d": "30 jo
 NAV = [
     {"endpoint": "pages.index", "label": "Vue SOC"},
     {"endpoint": "pages.incidents", "label": "Incidents"},
+    {"endpoint": "alerts.alerts_page", "label": "Alertes"},
+    {"endpoint": "ml.ml_page", "label": "Modèle ML"},
+    {"endpoint": "reports.reports_page", "label": "Rapports"},
     {"endpoint": "pages.upload", "label": "Importer"},
     {"endpoint": "pages.search", "label": "Explorer"},
     {"endpoint": "pages.search_history", "label": "Historique"},
@@ -38,7 +42,7 @@ NAV = [
 
 @bp.app_context_processor
 def navigation():
-    return {"nav": NAV}
+    return {"nav": [item for item in NAV if can_access_endpoint(item["endpoint"])]}
 
 
 @bp.get("/")

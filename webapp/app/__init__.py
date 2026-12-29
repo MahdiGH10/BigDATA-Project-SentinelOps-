@@ -20,12 +20,22 @@ def create_app(config: type = Config) -> Flask:
     app.config.from_object(config)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    from .routes import docs, files, health, logs, pages, stats
+    from . import auth
+    from .cli import reports_cli, users_cli
+    from .routes import auth as auth_routes
+    from .routes import alerts, docs, files, health, logs, ml, pages, reports, stats
+    auth.init_app(app)  # must come first: it refuses to boot with a placeholder secret outside dev
+    app.cli.add_command(users_cli)
+    app.cli.add_command(reports_cli)
+    app.register_blueprint(alerts.bp)
+    app.register_blueprint(auth_routes.bp)
     app.register_blueprint(docs.bp)
     app.register_blueprint(files.bp)
     app.register_blueprint(health.bp)
     app.register_blueprint(logs.bp)
+    app.register_blueprint(ml.bp)
     app.register_blueprint(pages.bp)
+    app.register_blueprint(reports.bp)
     app.register_blueprint(stats.bp)
 
     if app.config["STARTUP_CHECK"]:

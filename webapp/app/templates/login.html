@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block crumbs %}<li aria-hidden="true">/</li><li aria-current="page">Connexion</li>{% endblock %}
+{% block content %}
+<div class="max-w-sm mx-auto mt-8">
+  <h1 class="text-2xl font-semibold mb-1">Connexion</h1>
+  <p class="text-sm text-slate-500 mb-4">Accès réservé aux comptes SentinelOps.</p>
+  {% if error %}<div class="notice notice-error mb-3" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('auth.login_submit') }}" class="card space-y-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next or '' }}">
+    <label class="block text-sm font-semibold" for="username">Identifiant</label>
+    <input id="username" name="username" class="field" autocomplete="username" maxlength="64" required autofocus
+           value="{{ username or '' }}">
+    <label class="block text-sm font-semibold" for="password">Mot de passe</label>
+    <input id="password" name="password" type="password" class="field" autocomplete="current-password" maxlength="256" required>
+    <button type="submit" class="btn btn-primary">Se connecter</button>
+  </form>
+</div>
+{% endblock %}

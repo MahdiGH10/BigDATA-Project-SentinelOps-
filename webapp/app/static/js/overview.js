@@ -6,14 +6,25 @@
   const charts = {};
   let timer = null;
   let paused = false;
+  let pending = null;
+  const searchUrl = (params) => `${document.querySelector(".soc-workspace").dataset.searchUrl}?${new URLSearchParams(params)}`;
+  const seriesOptions = {
+    maintainAspectRatio: false,
+    animation: false,
+    plugins: { legend: { labels: { color: "#c0cfdb" } } },
+  };
 
   function drawChart(id, config) {
     if (typeof Chart === "undefined") {
-      SO.state($(id).parentElement, "error", "Bibliothèque graphique indisponible (CDN).");
+      const status = $(id).nextElementSibling;
+      status.textContent = "Graphique indisponible.";
+      status.hidden = false;
+      $(id).hidden = true;
       return;
     }
     if (charts[id]) {
       charts[id].data = config.data;
+      charts[id].options = config.options;
       charts[id].update("none");
     } else {
       charts[id] = new Chart($(id), config);
@@ -27,33 +38,64 @@
     $("kpi-errors").textContent = SO.number(k.logs_with_errors);
     $("kpi-files").textContent = SO.number(k.files_uploaded);
     $("kpi-files-label").textContent = k.files_uploaded === null ? "Fichiers reçus (MongoDB indisponible)" : "Fichiers reçus";
-    $("kpi-success").textContent = k.auth_success_rate === null ? "— (aucun résultat connu)" : `${(k.auth_success_rate * 100).toFixed(1)} %`;
+    const outcomes = Object.fromEntries(stats.series.by_outcome.map(({ key, count }) => [key, count]));
+    const knownOutcomes = outcomes.success + outcomes.failure;
+    $("kpi-success").textContent = knownOutcomes
+      ? new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 }).format(outcomes.success / knownOutcomes)
+      : "—";
 
     const days = stats.series.logs_per_day;
+    const picker = $("soc-event-day");
+    const selected = picker.value;
+    picker.replaceChildren(new Option("Choisir une date", ""), ...days.map(({ date }) => new Option(date, date)));
+    if (days.some(({ date }) => date === selected)) picker.value = selected;
+    picker.disabled = !days.length;
+    drawSources(stats.series.top_failing_ips, stats.window.from, stats.window.to);
     drawChart("trend", {
       type: "bar",
       data: {
         labels: days.map((d) => `${d.date.slice(8)}/${d.date.slice(5, 7)}`),
         datasets: [
-          { label: "Succès", data: days.map((d) => d.successes), backgroundColor: "#2f74a8" },
-          { label: "Échecs", data: days.map((d) => d.failures), backgroundColor: "#b24a4a" },
+          { label: "Succès", data: days.map((d) => d.successes), backgroundColor: "#8bc8dd" },
+          { label: "Échecs", data: days.map((d) => d.failures), backgroundColor: "#e58b89" },
         ],
       },
-      options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true } } },
+      options: {
+        ...seriesOptions,
+        onClick: (_, points) => {
+          const date = days[points[0]?.index]?.date;
+          if (date) location.assign(searchUrl({ from: date, to: date }));
+        },
+        scales: {
+          x: { ticks: { color: "#a8b8c5", maxTicksLimit: 10 }, grid: { display: false } },
+          y: { beginAtZero: true, ticks: { color: "#a8b8c5", precision: 0 }, grid: { color: "#293744" } },
+        },
+      },
     });
     const colours = { DEBUG: "#94a3b8", INFO: "#2f74a8", WARN: "#c9821f", ERROR: "#b24a4a", CRITICAL: "#7f1d1d" };
     const levels = stats.series.by_level;
     drawChart("levels", {
       type: "doughnut",
       data: { labels: levels.map((l) => l.key), datasets: [{ data: levels.map((l) => l.count), backgroundColor: levels.map((l) => colours[l.key] || "#64748b") }] },
-      options: { maintainAspectRatio: false },
+      options: seriesOptions,
     });
+  }
+
+  function drawSources(sources, from, to) {
+    const container = $("failing-ips");
+    if (!sources.length) {
+      SO.state(container, "empty", "Aucune source associée aux échecs sur cette période.");
+      return;
+    }
+    container.replaceChildren(SO.el("ul", { class: "soc-ip-list" }, sources.slice(0, 5).map(({ ip, count }) =>
+      SO.el("li", {}, SO.el("a", { href: searchUrl({ ip, outcome: "failure", from, to }) }, ip),
+        SO.el("span", {}, SO.number(count))))));
   }
 
   function showLatest(items) {
     const container = $("latest");
     if (!items.length) {
-      SO.state(container, "empty", "Aucun événement sur les 30 derniers jours : importez un fichier de logs.");
+      SO.state(container, "empty", "Aucun événement sur cette période.");
       return;
     }
     const rows = items.map((e) => SO.el("tr", {},
@@ -69,12 +111,28 @@
   }
 
   async function load() {
-    const [stats, latest] = await Promise.all([SO.api("/api/v1/stats?days=30"), SO.api("/api/v1/logs?record=false")]);
+    pending?.abort();
+    const request = new AbortController();
+    pending = request;
+    const days = Number($("soc-days").value);
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const from = new Date(today.getTime() - (days - 1) * 86400000).toISOString().slice(0, 10);
+    const options = { signal: request.signal };
+    const [stats, latest] = await Promise.all([
+      SO.api(`/api/v1/stats?days=${days}`, options),
+      SO.api(`/api/v1/logs?record=false&from=${from}`, options),
+    ]);
+    if (pending !== request) return;
+    pending = null;
     if (stats.ok) {
       showStats(stats.data);
       $("refresh-info").textContent = `Données du ${SO.dateTime(stats.data.generated_at)}` + (stats.data.warnings.length ? ` · partielles : ${stats.data.warnings.join(", ")}` : "");
     } else {
-      $("refresh-info").textContent = `Indicateurs indisponibles : ${stats.error}`;
+      $("refresh-info").textContent = `Indicateurs indisponibles · ${stats.error}`;
+      $("soc-event-day").disabled = true;
+      for (const chart of Object.values(charts)) chart.clear();
+      SO.state($("failing-ips"), "error", "Classement indisponible.", load);
       for (const id of ["kpi-total", "kpi-today", "kpi-errors", "kpi-files", "kpi-success"]) $(id).textContent = "—";
     }
     if (latest.ok) showLatest(latest.data.items.slice(0, 10));
@@ -87,10 +145,15 @@
   }
 
   $("refresh").addEventListener("click", load);
+  $("soc-days").addEventListener("change", load);
+  $("soc-event-day").addEventListener("change", (event) => {
+    const date = event.target.value;
+    if (date) location.assign(searchUrl({ from: date, to: date }));
+  });
   $("pause").addEventListener("click", () => {
     paused = !paused;
     $("pause").setAttribute("aria-pressed", String(paused));
-    $("pause").textContent = paused ? "Reprendre l'actualisation" : "Suspendre l'actualisation";
+    $("pause").textContent = paused ? "Reprendre" : "Suspendre";
     schedule();
   });
   SO.state($("latest"), "loading", "Chargement…");

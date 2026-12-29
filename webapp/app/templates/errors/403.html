@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Accès refusé{% endblock %}
+{% block crumbs %}<li aria-hidden="true">/</li><li aria-current="page">Accès refusé</li>{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto mt-8 card">
+  <h1 class="text-2xl font-semibold mb-2">Accès refusé</h1>
+  <p class="text-sm text-slate-600">{{ detail }}.</p>
+  <p class="mt-3"><a class="underline" href="{{ url_for('pages.index') }}">Retour à l’accueil</a></p>
+</div>
+{% endblock %}

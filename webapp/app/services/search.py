@@ -19,7 +19,7 @@ from typing import Any
 from elastic_transport import TransportError
 from elasticsearch import ApiError
 from flask import Flask, current_app
-from pymongo import DESCENDING
+from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import PyMongoError
 
 from ..extensions import es, mongo
@@ -30,6 +30,8 @@ PAGE_SIZE = 50
 MAX_RESULT_WINDOW = 10_000  # Elasticsearch default index.max_result_window
 MAX_PAGE = MAX_RESULT_WINDOW // PAGE_SIZE
 Q_MAX_LEN = 200
+MAX_TOLERANT_TERMS = 8
+MIN_TOLERANT_LENGTH = 4
 LEVELS = ("DEBUG", "INFO", "WARN", "ERROR", "CRITICAL")
 OUTCOMES = ("success", "failure")
 SORTS = {"timestamp": "@timestamp", "level": "log.level", "service": "service.name"}
@@ -139,10 +141,17 @@ def _page(raw: str | None) -> int:
     return page
 
 
-def _sort(raw: str | None) -> str:
-    raw = _clean(raw) or "-timestamp"
-    if raw.lstrip("-") not in SORTS or raw.startswith("--"):
-        raise SearchError(f"'sort' must be one of {', '.join(SORTS)} (optionally prefixed with '-')")
+def _plain_words(q: str) -> list[str]:
+    words = q.split()
+    if 0 < len(words) <= MAX_TOLERANT_TERMS and all(word.isalpha() for word in words):
+        return words
+    return []
+
+
+def _sort(raw: str | None, q: str | None) -> str:
+    raw = _clean(raw) or ("relevance" if q and _plain_words(q) else "-timestamp")
+    if raw != "relevance" and (raw.lstrip("-") not in SORTS or raw.startswith("--")):
+        raise SearchError(f"'sort' must be relevance or one of {', '.join(SORTS)} (optionally prefixed with '-')")
     return raw
 
 
@@ -181,12 +190,43 @@ def parse_params(args: Mapping[str, str], *, now: datetime | None = None, defaul
     return SearchParams(
         q=q, levels=_levels(args.get("level")), services=_services(args.get("service")), ip=ip, user=user,
         outcome=outcome.lower() if outcome else None, file_id=file_id, start=start, end=end,
-        window_defaulted=defaulted, sort=_sort(args.get("sort")), page=_page(args.get("page")) if with_page else 1,
+        window_defaulted=defaulted, sort=_sort(args.get("sort"), q), page=_page(args.get("page")) if with_page else 1,
         record=_record(args.get("record")),
     )
 
 
 # ---- Query DSL --------------------------------------------------------------------------------------------
+def _exact_text(q: str) -> dict[str, Any]:
+    return {"simple_query_string": {
+        "query": q, "fields": SEARCH_FIELDS, "default_operator": "and", "lenient": True,
+    }}
+
+
+def _text_query(q: str) -> dict[str, Any]:
+    exact = _exact_text(q)
+    words = _plain_words(q)
+    if not any(len(word) >= MIN_TOLERANT_LENGTH for word in words):
+        return exact
+
+    terms = []
+    for index, word in enumerate(words):
+        choices = [_exact_text(word)]
+        if len(word) >= MIN_TOLERANT_LENGTH:
+            choices.append({"match": {"message": {
+                "query": word, "fuzziness": "AUTO", "max_expansions": 20,
+            }}})
+            if index == len(words) - 1:
+                choices.append({"match_bool_prefix": {"message": word}})
+        terms.append({"bool": {"should": choices, "minimum_should_match": 1}})
+
+    # Fixed weights put all exact hits ahead of approximate hits when sorting
+    # by relevance, regardless of how often an approximate term occurs.
+    return {"bool": {"should": [
+        {"constant_score": {"filter": exact, "boost": 2}},
+        {"constant_score": {"filter": {"bool": {"filter": terms}}}},
+    ], "minimum_should_match": 1}}
+
+
 def build_request(p: SearchParams, *, size: int, offset: int) -> dict[str, Any]:
     """Keyword arguments for Elasticsearch.search(). Only whitelisted fields can appear in the query."""
     filters: list[dict[str, Any]] = [{"range": {"@timestamp": {"gte": iso(p.start), "lte": iso(p.end)}}}]
@@ -200,13 +240,17 @@ def build_request(p: SearchParams, *, size: int, offset: int) -> dict[str, Any]:
             filters.append({"term": {field: value}})
     query: dict[str, Any] = {"filter": filters}
     if p.q:
-        query["must"] = [{"simple_query_string": {"query": p.q, "fields": SEARCH_FIELDS,
-                                                  "default_operator": "and", "lenient": True}}]
-    order = "desc" if p.sort.startswith("-") else "asc"
+        query["must"] = [_text_query(p.q)]
+    if p.sort == "relevance":
+        order = [{"_score": {"order": "desc"}}, {"@timestamp": {"order": "desc"}}]
+    else:
+        direction = "desc" if p.sort.startswith("-") else "asc"
+        order = [{SORTS[p.sort.lstrip("-")]: {"order": direction}}]
+    order.append({"event.id": {"order": "asc"}})
     return {
         "index": current_app.config["INDEX_PATTERN"],
         "query": {"bool": query},
-        "sort": [{SORTS[p.sort.lstrip("-")]: {"order": order}}, {"event.id": {"order": "asc"}}],  # tie-breaker
+        "sort": order,
         "from_": offset,
         "size": size,
         "track_total_hits": True,
@@ -292,9 +336,9 @@ def export(p: SearchParams) -> tuple[Iterator[str], int, bool]:
 
 
 # ---- search history ---------------------------------------------------------------------------------------
-def history_doc(p: SearchParams, total: int, took_ms: int) -> dict[str, Any]:
+def history_doc(p: SearchParams, total: int, took_ms: int, user_id: str) -> dict[str, Any]:
     return {
-        "user": None,  # filled in once auth exists (SCRUM-32)
+        "user_id": user_id,  # the signed-in user's immutable ID: history is private to its owner
         "query": p.q,
         "filters": {"level": list(p.levels), "service": list(p.services), "ip": p.ip, "user": p.user,
                     "outcome": p.outcome, "file_id": p.file_id, "from": iso(p.start), "to": iso(p.end)},
@@ -308,28 +352,29 @@ def _save_history(app: Flask, doc: dict[str, Any]) -> None:
         with app.app_context():
             col = mongo()["search_history"]
             if not app.extensions.get("search_history_index"):
-                col.create_index([("created_at", DESCENDING)])
+                col.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
                 app.extensions["search_history_index"] = True
             col.insert_one(doc)
     except PyMongoError as exc:
         log.warning("could not save search history: %s", exc)
 
 
-def save_history(p: SearchParams, total: int, took_ms: int) -> None:
+def save_history(p: SearchParams, total: int, took_ms: int, user_id: str) -> None:
     app = current_app._get_current_object()
-    doc = history_doc(p, total, took_ms)
+    doc = history_doc(p, total, took_ms, user_id)
     if app.config["HISTORY_ASYNC"]:
         threading.Thread(target=_save_history, args=(app, doc), daemon=True).start()
     else:
         _save_history(app, doc)
 
 
-def list_history(limit: int) -> list[dict[str, Any]]:
+def list_history(limit: int, user_id: str) -> list[dict[str, Any]]:
+    """Only this user's searches. Entries saved before sign-in existed carry no user_id and belong to nobody."""
     try:
-        docs = mongo()["search_history"].find({}).sort("created_at", DESCENDING).limit(limit)
+        docs = mongo()["search_history"].find({"user_id": user_id}).sort("created_at", DESCENDING).limit(limit)
         items = []
         for doc in docs:
-            item = {k: v for k, v in doc.items() if k != "_id"}
+            item = {k: v for k, v in doc.items() if k not in ("_id", "user_id")}  # the owner is implicit: it is your history
             if isinstance(item.get("created_at"), datetime):
                 item["created_at"] = iso(item["created_at"].replace(tzinfo=item["created_at"].tzinfo or UTC))
             items.append(item)

@@ -2,28 +2,51 @@
 {% block title %}Investigation{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/incidents.css') }}">{% endblock %}
 {% block crumbs %}<li>/</li><li><a href="{{ url_for('pages.incidents') }}">Incidents</a></li><li>/</li><li aria-current="page">Investigation</li>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/incident_actions.js') }}"></script>{% endblock %}
 {% block content %}
 <div class="incident-workspace">
   <h1>Investigation</h1>
   <p><a href="{{ url_for('pages.incidents') }}">← Retour aux incidents</a></p>
   <section class="incident-panel incident-banner">
     <h2>{{ 'Tentatives de connexion répétées' if incident.rule == 'failed-logins-per-ip' else incident.rule }}</h2>
-    <p class="incident-muted">{{ 'À qualifier' if incident.status == 'open' else incident.status }} · {{ {'low': 'Faible', 'medium': 'Moyenne', 'high': 'Élevée', 'critical': 'Critique'}.get(incident.severity, incident.severity) }}{% if incident.simulated %} · Incident simulé{% endif %}</p>
+    <p class="incident-muted" id="incident-status" data-status="{{ incident.status }}">{{ {'open': 'À qualifier', 'acknowledged': 'Pris en charge', 'resolved': 'Résolu'}.get(incident.status, incident.status) }} · {{ {'low': 'Faible', 'medium': 'Moyenne', 'high': 'Élevée', 'critical': 'Critique'}.get(incident.severity, incident.severity) }}{% if incident.simulated %} · Incident simulé{% endif %}</p>
   </section>
   <div class="incident-detail-grid">
     <section class="incident-panel incident-context">
       <h2>Contexte de sécurité</h2>
       <dl><div><dt>IP source</dt><dd>{{ incident.source_ip }}</dd></div>
         <div><dt>Règle déclenchée</dt><dd>{{ incident.rule }}</dd></div>
-        <div><dt>Début de fenêtre (UTC)</dt><dd>{{ incident.window_start }}</dd></div>
-        <div><dt>Fin de fenêtre (UTC)</dt><dd>{{ incident.window_end }}</dd></div></dl>
+        <div><dt>Début de fenêtre (UTC)</dt><dd>{{ incident.window_start | utc_text }}</dd></div>
+        <div><dt>Fin de fenêtre (UTC)</dt><dd>{{ incident.window_end | utc_text }}</dd></div></dl>
     </section>
     <section class="incident-panel incident-timeline">
       <h2>Chronologie</h2>
-      <p>Incident enregistré</p>
-      <p class="incident-muted">{{ incident.created_at }} UTC</p>
+      <ol id="incident-timeline" class="incident-steps">
+        <li><strong>Incident enregistré</strong><span class="incident-muted">{{ incident.created_at | utc_text }}</span></li>
+        {% for entry in incident.get('timeline', []) %}
+        <li><strong>{{ {'acknowledged': 'Pris en charge', 'resolved': 'Résolu', 'comment': 'Commentaire'}.get(entry.type, entry.type) }}</strong>
+          · {{ entry.username }}<span class="incident-muted">{{ entry.at | utc_text }}</span>
+          {% if entry.text %}<p class="incident-note">{{ entry.text }}</p>{% endif %}</li>
+        {% endfor %}
+      </ol>
       <p>{{ event_ids | length }} événements associés</p>
     </section>
+    {% if can('incidents:write') %}
+    <section class="incident-panel" id="incident-actions" data-incident-id="{{ incident['_id'] }}" aria-labelledby="actions-heading">
+      <h2 id="actions-heading">Actions</h2>
+      {% if incident.status == 'open' %}
+      <p><button type="button" class="btn btn-secondary" data-action="acknowledge">Prendre en charge</button></p>
+      {% endif %}
+      {% if incident.status != 'resolved' %}
+      <label class="text-sm font-semibold" for="resolve-note">Note de résolution (facultative)</label>
+      <textarea id="resolve-note" class="field" rows="2" maxlength="2000"></textarea>
+      <p class="mt-1"><button type="button" class="btn btn-primary" data-action="resolve">Résoudre</button></p>
+      {% endif %}
+      <label class="text-sm font-semibold mt-2 block" for="comment-text">Commentaire</label>
+      <textarea id="comment-text" class="field" rows="2" maxlength="2000"></textarea>
+      <p class="mt-1"><button type="button" class="btn btn-secondary" data-action="comment">Ajouter</button></p>
+    </section>
+    {% endif %}
     <section class="incident-panel incident-table-panel" aria-labelledby="evidence-heading">
       <h2 id="evidence-heading">Événements associés</h2>
       {% if evidence_unavailable %}<p class="incident-footnote" role="status">Recherche des logs indisponible. Les identifiants de preuve restent visibles.</p>{% endif %}

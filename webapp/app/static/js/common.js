@@ -22,10 +22,19 @@ const SO = (() => {
 
   const clear = (node) => node.replaceChildren();
 
-  /** fetch that never throws: {ok, status, data, error} */
-  async function api(url, options) {
+  /** The session's CSRF token (printed in the page head for signed-in users): every write must send it as X-CSRF-Token. */
+  const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content ?? "";
+  const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+  /** fetch that never throws: {ok, status, data, error}. A 401 means the session ended: go back to the sign-in page. */
+  async function api(url, options = {}) {
     try {
-      const response = await fetch(url, options);
+      const headers = new Headers(options.headers);
+      if (UNSAFE_METHODS.has((options.method || "GET").toUpperCase())) headers.set("X-CSRF-Token", csrfToken());
+      const response = await fetch(url, { ...options, headers });
+      if (response.status === 401 && !location.pathname.startsWith("/login")) {
+        location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+      }
       const data = await response.json().catch(() => null);
       return { ok: response.ok, status: response.status, data, error: response.ok ? null : data?.detail || `Erreur HTTP ${response.status}` };
     } catch {
@@ -57,6 +66,11 @@ const SO = (() => {
     if (Number.isNaN(d.getTime())) return value ?? "—";
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   }
+  /** Monitoring pages label their times "UTC": show UTC, whatever the browser's timezone. */
+  function utc(value) {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? (value ?? "—") : `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  }
   const number = (value) => (value === null || value === undefined ? "—" : new Intl.NumberFormat("fr-FR").format(value));
   function bytes(value) {
     if (value === null || value === undefined) return "—";
@@ -84,15 +98,30 @@ const SO = (() => {
     indicator.title = Object.entries(data.dependencies).map(([name, s]) => `${name}: ${s}`).join(" · ");
   }
 
+  /** The alerting badge in the header: worst check of the alert pipeline and the number of open incidents. */
+  async function refreshAlerts() {
+    const badge = document.getElementById("alert-indicator");
+    if (!badge) return;
+    const { ok, data } = await api("/api/v1/alerts/health?summary=1");
+    const known = ok && ["ok", "warn", "fail", "off"].includes(data?.overall);
+    const state = known ? data.overall : "off";
+    const words = { ok: "OK", warn: "à surveiller", fail: "en panne", off: "inconnu" };
+    badge.className = badge.className.replace(/\bis-\w+/g, "").trim() + ` is-${state}`;
+    badge.textContent = known ? `● Alertes ${words[state]} · ${data.open_incidents} ouvert(s)` : "● Alertes ?";
+    badge.title = known ? (data.problems.join(" · ") || "Tous les contrôles sont au vert") : "État des alertes indisponible";
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
-    const toggle = document.getElementById("menu-toggle");
-    toggle.addEventListener("click", () => {
+    const toggle = document.getElementById("menu-toggle"); // absent before sign-in
+    toggle?.addEventListener("click", () => {
       const open = document.getElementById("sidebar").classList.toggle("hidden") === false;
       toggle.setAttribute("aria-expanded", String(open));
     });
     refreshHealth();
     setInterval(refreshHealth, 30000);
+    refreshAlerts();
+    setInterval(refreshAlerts, 30000);
   });
 
-  return { el, clear, api, notify, state, dateTime, number, bytes, levelBadge, statusBadge };
+  return { el, clear, api, csrfToken, notify, state, dateTime, utc, number, bytes, levelBadge, statusBadge };
 })();

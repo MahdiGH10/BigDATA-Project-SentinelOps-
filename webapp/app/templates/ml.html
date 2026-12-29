@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Modèle ML{% endblock %}
+{% block crumbs %}<li aria-hidden="true">/</li><li aria-current="page">Modèle ML</li>{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end gap-3 mb-1">
+  <h1 class="text-2xl font-semibold">Surveillance du modèle ML</h1>
+  <label class="ml-auto text-sm">Période
+    <select id="range" class="field" style="width:auto">
+      <option value="6">6 heures</option><option value="24" selected>24 heures</option><option value="72">3 jours</option><option value="168">7 jours</option>
+    </select></label>
+</div>
+<p class="text-sm text-slate-500 mb-3">Le modèle (Isolation Forest) note chaque fenêtre de 5 minutes d’activité d’authentification par adresse IP. Il fonctionne en <strong>mode observation</strong> : il ne déclenche aucune alerte. Cette page dit s’il tourne, s’il retrouve ce que la règle des 5 échecs détecte, et s’il dérive.</p>
+
+<section id="verdict" class="card mb-3" aria-live="polite"><span class="spinner" aria-hidden="true"></span> Analyse en cours…</section>
+<section id="kpis" class="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-6 mb-3" aria-label="Indicateurs"></section>
+<section class="mb-3"><h2 class="card-title">Contrôles de santé du modèle</h2><div id="checks" class="grid gap-3 md:grid-cols-2 lg:grid-cols-3"></div></section>
+
+<section class="grid gap-3 lg:grid-cols-2 mb-3">
+  <div class="card lg:col-span-2"><h2 class="card-title">Signalements du modèle et incidents de la règle (UTC)</h2><div style="height:220px"><canvas id="chart-timeline" aria-label="Frise chronologique"></canvas></div>
+    <h2 class="card-title mt-3">Score le plus anormal par intervalle, face au seuil</h2><div style="height:150px"><canvas id="chart-score" aria-label="Score minimal dans le temps"></canvas></div></div>
+  <div class="card"><h2 class="card-title">Distribution des scores (plus bas = plus anormal)</h2><div style="height:240px"><canvas id="chart-hist" aria-label="Histogramme des scores"></canvas></div>
+    <p class="text-xs text-slate-500 mt-1">La ligne rouge est le seuil : en dessous, la fenêtre est signalée.</p></div>
+  <div class="card"><h2 class="card-title">Accord avec la règle des 5 échecs</h2><div id="agreement"></div></div>
+  <div class="card"><h2 class="card-title">Dérive des variables d’entrée</h2><div style="height:220px"><canvas id="chart-drift" aria-label="Dérive"></canvas></div>
+    <p class="text-xs text-slate-500 mt-1">Écart de la moyenne actuelle à celle de l’entraînement, en écarts-types. Orange à 0,5, rouge à 1.</p></div>
+  <div class="card"><h2 class="card-title">Test hors ligne : modèle contre règle</h2><div id="benchmark"></div></div>
+</section>
+
+<section class="card mb-3">
+  <h2 class="card-title">Fenêtres les plus anormales</h2>
+  <p class="text-xs text-slate-500 mb-2">Cliquez une ligne pour voir pourquoi, avec les logs concernés.</p>
+  <div class="table-wrap"><table class="w-full text-sm" id="top">
+    <thead><tr class="text-left"><th>Début (UTC)</th><th>IP</th><th>Score</th><th>Signalé</th><th>Incident de règle</th><th>Connexions</th><th>Échecs</th><th>Comptes</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="card mb-3 hidden" id="detail" aria-labelledby="detail-title">
+  <div class="flex items-center gap-2 mb-2"><h2 class="card-title mb-0" id="detail-title">Détail</h2>
+    <button type="button" class="btn btn-secondary ml-auto" id="detail-close">Fermer</button></div>
+  <div id="detail-body"></div>
+</section>
+
+<section class="card">
+  <div class="flex flex-wrap items-center gap-2 mb-2"><h2 class="card-title mb-0">Couverture du module Machine Learning (cahier des charges)</h2><span id="coverage-counts" class="ml-auto text-xs text-slate-500"></span></div>
+  <div class="table-wrap"><table class="w-full text-sm" id="coverage"><thead><tr class="text-left"><th>Exigence</th><th>État</th><th>Détail</th></tr></thead><tbody></tbody></table></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/ml.js') }}"></script>
+{% endblock %}

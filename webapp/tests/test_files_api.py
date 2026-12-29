@@ -3,7 +3,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fakes import FakeCollection
+from fakes import FakeCollection, signed_in
 
 from app import create_app
 from app.config import Config
@@ -26,7 +26,7 @@ def env(tmp_path, monkeypatch):
     col = FakeCollection()
     monkeypatch.setattr(uploads_mod, "mongo", lambda: {"uploads": col})
     app = create_app(Cfg)
-    return app.test_client(), col, tmp_path
+    return signed_in(app.test_client(), monkeypatch), col, tmp_path
 
 
 def post(client, url, data=GOOD_CSV, name="auth.csv", **fields):

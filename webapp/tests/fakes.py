@@ -1,8 +1,15 @@
 """In-memory stand-ins for MongoDB and Elasticsearch, shared by the unit tests."""
 from types import SimpleNamespace
 
+from bson import ObjectId
 from elastic_transport import ConnectionError as EsConnectionError
-from pymongo.errors import PyMongoError
+from pymongo.errors import DuplicateKeyError, PyMongoError
+
+from app import users as users_mod
+
+PASSWORD = "correct horse battery staple"
+CSRF = "test-csrf-token"
+_hash_cache: dict[str, str] = {}
 
 
 def _cond(value, cond):
@@ -169,6 +176,63 @@ class FakeHistory:
         self._check()
         self.docs.append(dict(doc))
 
-    def find(self, _query):
+    def find(self, query):
         self._check()
-        return FakeCursor(self.docs)
+        return FakeCursor(d for d in self.docs if matches(d, query))
+
+
+class FakeUsers(FakeCollection):
+    """The `users` collection with the unique username index a real deployment has."""
+
+    def insert_one(self, doc):
+        self._check()
+        if any(d["username"] == doc["username"] for d in self.docs):
+            raise DuplicateKeyError("duplicate username")
+        stored = dict(doc)
+        stored.setdefault("_id", ObjectId())
+        self.docs.append(stored)
+
+
+def add_user(users: FakeCollection, username: str = "alice", role: str = "admin", *, password: str = PASSWORD,
+             active: bool = True) -> dict:
+    """Insert an account. The Argon2 hash is computed once per password: hashing is deliberately slow."""
+    if password not in _hash_cache:
+        _hash_cache[password] = users_mod.hash_password(password)
+    doc = {"_id": ObjectId(), "username": username, "password_hash": _hash_cache[password], "role": role, "active": active}
+    users.docs.append(doc)
+    return doc
+
+
+def use_users(monkeypatch, users: FakeCollection | None = None) -> FakeCollection:
+    """Make the application read accounts from an in-memory collection."""
+    users = users if users is not None else FakeUsers()
+    monkeypatch.setattr(users_mod, "mongo", lambda: {"users": users})
+    return users
+
+
+def signed_in(client, monkeypatch, role: str = "admin", *, username: str | None = None, users=None):
+    """Return the test client already signed in as an account with this role, sending the CSRF token on every write.
+
+    The session is set directly (the real sign-in flow has its own tests in test_auth.py); `client.user` is the account."""
+    users = use_users(monkeypatch, users)
+    user = add_user(users, username or f"{role}-user", role)
+    start_session(client, user)
+    client.environ_base["HTTP_X_CSRF_TOKEN"] = CSRF
+    client.user = user
+    return client
+
+
+def start_session(client, user: dict) -> None:
+    """Put the account in the client's session cookie."""
+    with client.session_transaction() as session:
+        session["_user_id"] = str(user["_id"])
+        session["_fresh"] = True
+        session["csrf_token"] = CSRF
+
+
+def session_cookie(app, user: dict) -> str:
+    """A signed session cookie for the account, to send in a Cookie header. The test client files cookies per host and
+    mishandles IPv6 hosts such as [::1], so tests that visit other hosts send this header from a client created with
+    use_cookies=False (otherwise the client discards the header)."""
+    payload = {"_user_id": str(user["_id"]), "_fresh": True, "csrf_token": CSRF}
+    return app.session_interface.get_signing_serializer(app).dumps(payload)

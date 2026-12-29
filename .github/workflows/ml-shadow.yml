@@ -1,0 +1,54 @@
+name: ML shadow pipeline
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/ml-shadow.yml"
+      - "compose/ml-shadow.yml"
+      - "compose/kafka.yml"
+      - "compose/detection.yml"
+      - "compose/alerting.yml"
+      - "docker-compose.yml"
+      - "elk/**"
+      - "kibana/exports/**"
+      - "webapp/**"
+      - "worker/**"
+      - "ml/**"
+      - "scripts/check_shadow_pipeline.py"
+      - "scripts/evaluate_auth_ml.py"
+      - "scripts/requirements-ml.txt"
+      - "scripts/simulator/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WEB_PORT: "18062"
+      KIBANA_PORT: "15662"
+      ES_HEAP: 512m
+      LS_HEAP: 384m
+      ALLOWED_COUNTRIES: TN
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated stack
+        run: |
+          mkdir -p data/staging data/watch/{csv,json,txt}
+          sudo chown 1000:1000 data/staging data/watch/{csv,json,txt}
+          docker compose -p sentinelops-shadow-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml -f compose/alerting.yml -f compose/ml-shadow.yml \
+            --profile ml-shadow up -d --build --wait --wait-timeout 300 \
+            logstash logstash-indexer webapp reconciler auth-detector kibana ml-shadow mailpit webhook-sink alert-notifier
+      - name: Check files, live stream, incidents, alerting, ML monitoring, report and dashboard
+        run: python3 scripts/check_shadow_pipeline.py
+      - name: Print pipeline logs on failure
+        if: failure()
+        run: |
+          docker compose -p sentinelops-shadow-check --env-file .env.example \
+            -f docker-compose.yml -f compose/kafka.yml -f compose/detection.yml -f compose/alerting.yml -f compose/ml-shadow.yml \
+            --profile ml-shadow logs --tail 80
