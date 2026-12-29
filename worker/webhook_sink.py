@@ -5,10 +5,13 @@ Teams webhook would receive, and lets CI prove that a notification really left t
 """
 import json
 import os
+import threading
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 RECEIVED: deque = deque(maxlen=200)
+DELIVERY_KEYS: deque = deque(maxlen=RECEIVED.maxlen)
+LOCK = threading.Lock()
 FAIL_NEXT = {"count": 0}  # POST /fail?count=2 makes the next two deliveries answer 500, to demonstrate retries
 
 
@@ -41,9 +44,14 @@ class Handler(BaseHTTPRequestHandler):
             FAIL_NEXT["count"] -= 1
             return self._send(500, {"error": "induced failure"})
         try:
-            RECEIVED.append(json.loads(raw))
+            payload = json.loads(raw)
         except json.JSONDecodeError:
             return self._send(400, {"error": "body is not JSON"})
+        key = self.headers.get("Idempotency-Key")
+        with LOCK:
+            if not key or key not in DELIVERY_KEYS:
+                RECEIVED.append(payload)
+                DELIVERY_KEYS.append(key)
         return self._send(200, {"ok": True})
 
     def log_message(self, *_args: object) -> None:  # keep container logs quiet

@@ -18,7 +18,7 @@ class Recorder:
     def __init__(self, fail=None):
         self.sent, self.fail, self.lock = [], list(fail or []), threading.Lock()
 
-    def send(self, incident, *, test=False):
+    def send(self, incident, *, test=False, delivery_id=None):
         with self.lock:
             if self.fail:
                 raise self.fail.pop(0)
@@ -187,6 +187,49 @@ class DeliveryTests(MongoCase):
         sender = Recorder()
         self.assertEqual(notify.deliver_due(self.db, self.cfg, {"email": sender}, NOW + timedelta(seconds=30))["sent"], 0)
         self.assertEqual(notify.deliver_due(self.db, self.cfg, {"email": sender}, NOW + timedelta(seconds=61))["sent"], 1)
+
+    def test_interrupted_delivery_is_audited_and_reuses_the_identity(self):
+        delivered = []
+
+        class Interrupted:
+            def send(self, incident, *, test, delivery_id):
+                delivered.append(delivery_id)
+                if len(delivered) == 1:
+                    raise SystemExit(17)
+
+        sender = {"email": Interrupted()}
+        with self.assertRaises(SystemExit):
+            notify.deliver_due(self.db, self.cfg, sender, NOW)
+        self.assertEqual(self.row()["status"], "sending")
+        notify.deliver_due(self.db, self.cfg, sender, NOW + timedelta(seconds=61))
+        self.assertEqual(len(delivered), 2)
+        self.assertEqual(delivered[0], delivered[1])
+        row = self.row()
+        self.assertEqual((row["status"], row["attempts"]), ("sent", 2))
+        self.assertEqual([(a["ok"], a["error"]) for a in row["attempt_log"]],
+                         [(False, "Livraison non confirmée"), (True, None)])
+
+    def test_final_interrupted_attempt_expires_without_an_extra_send(self):
+        self.db.notifications.update_one({}, {"$set": {"attempts": notify.MAX_ATTEMPTS - 1}})
+        notify._claim(self.db, NOW)
+        sender = Recorder()
+        result = notify.deliver_due(self.db, self.cfg, {"email": sender}, NOW + timedelta(seconds=61))
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(self.row()["status"], "failed")
+        self.assertEqual(sender.sent, [])
+
+    def test_late_sender_cannot_overwrite_recovered_delivery(self):
+        db, cfg = self.db, self.cfg
+
+        class LateSender:
+            def send(self, incident, *, test, delivery_id):
+                notify.deliver_due(db, cfg, {"email": Recorder()}, NOW + timedelta(seconds=61))
+                raise DeliveryError("late response")
+
+        notify.deliver_due(db, cfg, {"email": LateSender()}, NOW)
+        self.assertEqual(self.row()["status"], "sent")
+        self.assertEqual(self.row()["attempts"], 2)
+        self.assertTrue(self.row()["attempt_log"][-1]["ok"])
 
     def test_two_deliverers_at_once_never_send_the_same_notification_twice(self):
         for n in range(2, 41):
