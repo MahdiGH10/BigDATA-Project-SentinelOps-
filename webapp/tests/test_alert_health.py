@@ -212,7 +212,8 @@ class TestAgainstWhatTheWorkerReallyWrites:
         row_id = alerts.request_test("email", "alice", now)
 
         class Ok:
-            def send(self, incident, *, test=False):
+            def send(self, incident, *, test=False, delivery_id):
+                assert len(delivery_id) == 64
                 self.test = test
 
         sender = Ok()

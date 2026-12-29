@@ -5,7 +5,9 @@ records success. The crash probe produced two deliveries and only one recorded
 attempt for each channel. Keep retries and make the uncertainty auditable.
 
 Scope: this brief, worker/notify.py, worker/webhook_sink.py and the notification
-tests under worker/tests. No new services or changes to the web API.
+tests under worker/tests. Update the two sender doubles in webapp/tests/test_alert_health.py
+and webapp/tests/test_alert_routes.py to verify the delivery identity. No new
+services or changes to the web API.
 
 ## Done when
 
