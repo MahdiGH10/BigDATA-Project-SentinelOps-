@@ -154,6 +154,23 @@ def test_logstash_with_a_missing_pipeline_is_degraded(client, stub):
     assert body["checks"]["logstash"]["detail"] == "pipeline missing: stream"
 
 
+def test_kafka_pipeline_missing_then_recovered(app, client, stub, monkeypatch):
+    app.config["LOGSTASH_PIPELINES"] = (*ALL_PIPELINES, "kafka-raw")
+    code, body = call(client)
+    assert code == 200 and body["status"] == "degraded"
+    assert body["checks"]["logstash"]["detail"] == "pipeline missing: kafka-raw"
+
+    def recovered(url):
+        if url.endswith("/_node/pipelines"):
+            return {"pipelines": dict.fromkeys(app.config["LOGSTASH_PIPELINES"])}
+        return {"status": "green"}
+
+    monkeypatch.setattr(health_mod, "_get_json", recovered)
+    code, body = call(client)
+    assert code == 200 and body["status"] == "healthy"
+    assert body["checks"]["logstash"]["detail"] == "status green, 5 pipelines"
+
+
 def test_logstash_red_status_is_degraded(client, stub):
     stub.logstash = "red"
     assert call(client)[1]["checks"]["logstash"]["detail"] == "status red"

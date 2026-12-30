@@ -1,5 +1,9 @@
 # Opt-in local streaming. Keep the broker and indexer on the backend network.
 services:
+  webapp:
+    environment:
+      LOGSTASH_PIPELINES: csv,json,txt,stream,kafka-raw
+
   kafka:
     image: apache/kafka:3.9.1
     restart: unless-stopped
