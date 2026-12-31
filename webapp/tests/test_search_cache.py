@@ -2,6 +2,7 @@ import pytest
 from redis.exceptions import ConnectionError
 
 from app.services import search
+from test_logs_api import world as world
 
 
 @pytest.fixture
