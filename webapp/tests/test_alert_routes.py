@@ -150,7 +150,7 @@ def test_an_admin_test_goes_end_to_end_through_the_real_notifier_code(world):
     assert started.status_code == 202 and started.get_json()["status"] == "pending"
 
     class Ok:
-        def send(self, incident, *, test=False):
+        def send(self, incident, *, test=False, delivery_id):
             pass
 
     notify.deliver_due(db, settings, {"email": Ok()}, datetime.now(UTC))

@@ -2,11 +2,12 @@
 
 Why an outbox: the detector stores an incident, and this service turns every incident into one notification per configured
 channel. Notifications are rows in `notifications`, written idempotently (_id = "<incident>:<channel>"), so a crash or a replay
-never sends twice and never loses one. A row is `pending` until a sender succeeds (`sent`), runs out of attempts (`failed`), or is
+cannot enqueue a second row for the same incident and channel. An unconfirmed send can be retried. A row is `pending` until a sender succeeds (`sent`), runs out of attempts (`failed`), or is
 held back by the cooldown (`suppressed`: kept for the audit trail, never delivered).
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import logging
@@ -189,10 +190,12 @@ class EmailSender:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def send(self, incident: dict[str, Any], *, test: bool = False) -> None:
+    def send(self, incident: dict[str, Any], *, test: bool = False, delivery_id: str | None = None) -> None:
         cfg = self.settings
         try:
             message = render_email(cfg, incident, test=test)
+            if delivery_id:
+                message.replace_header("Message-ID", f"<{delivery_id}@sentinelops.local>")
             with smtplib.SMTP(cfg.smtp_host, cfg.smtp_port, timeout=10) as smtp:
                 if cfg.smtp_starttls:
                     smtp.starttls(context=ssl.create_default_context())
@@ -216,10 +219,12 @@ class WebhookSender:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
 
-    def send(self, incident: dict[str, Any], *, test: bool = False) -> None:
+    def send(self, incident: dict[str, Any], *, test: bool = False, delivery_id: str | None = None) -> None:
         body = json.dumps(webhook_payload(self.settings, incident, test=test)).encode()
         request = urllib.request.Request(self.settings.webhook_url, data=body, method="POST", headers={
             "Content-Type": "application/json", "User-Agent": "SentinelOps-Notifier/1"})
+        if delivery_id:
+            request.add_header("Idempotency-Key", delivery_id)
         try:
             with urllib.request.build_opener(_NoRedirect).open(request, timeout=5) as response:
                 if not 200 <= response.status < 300:
@@ -316,20 +321,31 @@ def enqueue_test(db: Any, settings: Settings, channel: str, requested_by: str, n
 def _claim(db: Any, now: datetime) -> dict[str, Any] | None:
     from pymongo import ReturnDocument
     return db["notifications"].find_one_and_update(
-        {"$or": [{"status": "pending", "next_attempt_at": {"$lte": now}},
+        {"attempts": {"$lt": MAX_ATTEMPTS}, "$or": [{"status": "pending", "next_attempt_at": {"$lte": now}},
                  {"status": "sending", "lease_until": {"$lte": now}}]},
-        {"$set": {"status": "sending", "lease_until": now + timedelta(seconds=LEASE_S)}},
+        {"$set": {"status": "sending", "lease_until": now + timedelta(seconds=LEASE_S)},
+         "$inc": {"attempts": 1},
+         "$push": {"attempt_log": {"at": now, "ok": False, "error": "Livraison non confirmée"}}},
         sort=[("next_attempt_at", 1)], return_document=ReturnDocument.AFTER)
 
 
 def deliver_due(db: Any, settings: Settings, senders: dict[str, Any], now: datetime, limit: int = 25) -> dict[str, int]:
     """Send what is due. Returns counts: sent, retried, failed."""
     counts = {"sent": 0, "retried": 0, "failed": 0}
+    # A crash on the final attempt must not leave the delivery stuck forever.
+    expired = db["notifications"].update_many(
+        {"status": "sending", "lease_until": {"$lte": now}, "attempts": {"$gte": MAX_ATTEMPTS}},
+        {"$set": {"status": "failed", "failed_at": now, "last_error": "Livraison non confirmée"},
+         "$unset": {"lease_until": ""}})
+    counts["failed"] += expired.modified_count
     for _ in range(limit):
         row = _claim(db, now)
         if row is None:
             break
-        attempts = row.get("attempts", 0) + 1
+        attempts = row["attempts"]
+        claim = {"_id": row["_id"], "status": "sending", "attempts": attempts}
+        entry = f"attempt_log.{len(row['attempt_log']) - 1}"
+        delivery_id = hashlib.sha256(row["_id"].encode()).hexdigest()
         sender = senders.get(row["channel"])
         try:
             if sender is None:
@@ -337,27 +353,27 @@ def deliver_due(db: Any, settings: Settings, senders: dict[str, Any], now: datet
             incident = sample_incident(now) if row.get("test") else db["incidents"].find_one({"_id": row["incident_id"]})
             if incident is None:
                 raise DeliveryError("incident no longer exists", retryable=False)
-            sender.send(incident, test=bool(row.get("test")))
+            sender.send(incident, test=bool(row.get("test")), delivery_id=delivery_id)
         except DeliveryError as exc:
             error = _scrub(str(exc), settings)
-            tried = {"attempt_log": {"at": now, "ok": False, "error": error}}
+            tried = {entry: {"at": now, "ok": False, "error": error}}
             if not exc.retryable or attempts >= MAX_ATTEMPTS:
-                db["notifications"].update_one({"_id": row["_id"]}, {"$set": {
-                    "status": "failed", "attempts": attempts, "last_error": error, "failed_at": now}, "$push": tried,
+                result = db["notifications"].update_one(claim, {"$set": {
+                    "status": "failed", **tried, "last_error": error, "failed_at": now},
                     "$unset": {"lease_until": ""}})
-                counts["failed"] += 1
+                counts["failed"] += result.modified_count
                 LOG.warning("notification %s failed for good after %d attempt(s): %s", row["_id"], attempts, error)
             else:
-                db["notifications"].update_one({"_id": row["_id"]}, {"$set": {
-                    "status": "pending", "attempts": attempts, "last_error": error,
-                    "next_attempt_at": now + backoff(attempts, settings.backoff_base_s)}, "$push": tried, "$unset": {"lease_until": ""}})
-                counts["retried"] += 1
+                result = db["notifications"].update_one(claim, {"$set": {
+                    "status": "pending", **tried, "last_error": error,
+                    "next_attempt_at": now + backoff(attempts, settings.backoff_base_s)}, "$unset": {"lease_until": ""}})
+                counts["retried"] += result.modified_count
                 LOG.info("notification %s will be retried (attempt %d): %s", row["_id"], attempts, error)
             continue
-        db["notifications"].update_one({"_id": row["_id"]}, {"$set": {
-            "status": "sent", "attempts": attempts, "last_error": None, "sent_at": now},
-            "$push": {"attempt_log": {"at": now, "ok": True, "error": None}}, "$unset": {"lease_until": ""}})
-        counts["sent"] += 1
+        result = db["notifications"].update_one(claim, {"$set": {
+            "status": "sent", "last_error": None, "sent_at": now,
+            entry: {"at": now, "ok": True, "error": None}}, "$unset": {"lease_until": ""}})
+        counts["sent"] += result.modified_count
     return counts
 
 

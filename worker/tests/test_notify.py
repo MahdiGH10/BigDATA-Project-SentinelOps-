@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import notify
+import webhook_sink
 from notify import DeliveryError, EmailSender, Settings, WebhookSender
 
 NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
@@ -236,6 +237,21 @@ class WebhookTests(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         return server, f"http://127.0.0.1:{server.server_address[1]}/hook"
+
+    def test_demo_receiver_deduplicates_retries_by_delivery_id(self):
+        webhook_sink.RECEIVED.clear()
+        webhook_sink.DELIVERY_KEYS.clear()
+        self.addCleanup(webhook_sink.RECEIVED.clear)
+        self.addCleanup(webhook_sink.DELIVERY_KEYS.clear)
+        server = HTTPServer(("127.0.0.1", 0), webhook_sink.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_address[1]}/hook"
+        sender = WebhookSender(settings(NOTIFY_WEBHOOK_URL=url))
+        for key in ("first", "first", "second"):
+            sender.send(incident(), delivery_id=key)
+        self.assertEqual(len(webhook_sink.RECEIVED), 2)
 
     def test_the_payload_is_posted_as_json(self):
         server, url = self.hook()
