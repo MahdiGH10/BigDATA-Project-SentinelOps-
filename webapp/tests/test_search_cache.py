@@ -2,7 +2,7 @@ import pytest
 from redis.exceptions import ConnectionError
 
 from app.services import search
-from test_logs_api import world as world
+from test_logs_api import world  # noqa: F401
 
 
 @pytest.fixture
