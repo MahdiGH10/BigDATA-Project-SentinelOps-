@@ -3,6 +3,12 @@
 Security-log monitoring for authentication events — **ELK 8 · Flask 3 · MongoDB 7 · Redis 7 · Docker**.
 Mini-Projet ELK (ITBS, Oct 2026) · Scenario C: Sécurité et Authentification · Author: **Mahdi Gharbi**.
 
+## Business problem and solution
+
+Security and IT teams need to turn scattered authentication and infrastructure logs into searchable evidence and actionable alerts. SentinelOps demonstrates an incident-oriented dashboard, log importing, investigation views and operational reporting. Its included screenshots and synthetic datasets provide a reproducible portfolio demo, not evidence of monitoring a customer's live systems.
+
+**Demo walkthrough:** [SOC overview](docs/screenshots/vue-soc.jpg) · [Log import](docs/screenshots/importer.jpg) · [Investigation](docs/screenshots/explorer.jpg) · [Kibana dashboards](docs/screenshots/kibana.jpg).
+
 ## How it works
 ```
  upload (csv/jsonl/txt) ─► webapp ─► staging ─atomic mv─► /data/watch/<fmt> ─► Logstash ─┐
@@ -37,7 +43,7 @@ make seed && make ingest-sample && make count
 <img src="docs/screenshots/explorer-mobile.jpg" alt="Explorer sur téléphone" width="280">
 
 Searches default to the last 30 days (90 at most): run `make seed` and upload fresh samples shortly before a demo.
-The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the browser needs internet access. No login yet.
+The pages load Tailwind, Chart.js, jQuery and DataTables from CDNs, so the browser needs internet access. For account setup and role-based access, see Accounts and roles below.
 
 ## Kibana security dashboards
 
