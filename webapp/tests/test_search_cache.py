@@ -2,7 +2,22 @@ import pytest
 from redis.exceptions import ConnectionError
 
 from app.services import search
-from test_logs_api import world  # noqa: F401
+from fakes import FakeHistory, FakeSearchES, signed_in
+from app import create_app
+from app.config import Config
+
+
+@pytest.fixture
+def world(monkeypatch):
+    class Cfg(Config):
+        TESTING = True
+        HISTORY_ASYNC = False
+
+    fes, hist = FakeSearchES(), FakeHistory()
+    monkeypatch.setattr(search, "es", lambda: fes)
+    monkeypatch.setattr(search, "mongo", lambda: {"search_history": hist})
+    app = create_app(Cfg)
+    return signed_in(app.test_client(), monkeypatch), fes, hist, app
 
 
 @pytest.fixture
