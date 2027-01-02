@@ -31,8 +31,10 @@ def mongo_db(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def session_store(monkeypatch):
+def session_store(monkeypatch, request):
     """Keep browser state local to each test, independent of the search cache."""
+    if "integration" in request.path.parts:
+        return None
     from app import sessions
 
     class Store(dict):
