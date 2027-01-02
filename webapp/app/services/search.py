@@ -6,7 +6,9 @@ and turned into a fixed Query DSL shape (see build_request).
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
+import json
 import ipaddress
 import logging
 import re
@@ -21,8 +23,9 @@ from elasticsearch import ApiError
 from flask import Flask, current_app
 from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import PyMongoError
+from redis.exceptions import RedisError
 
-from ..extensions import es, mongo
+from ..extensions import cache, es, mongo
 
 log = logging.getLogger(__name__)
 
@@ -273,14 +276,36 @@ def _window_view(p: SearchParams) -> dict[str, Any]:
     return {"from": iso(p.start), "to": iso(p.end), "defaulted": p.window_defaulted}
 
 
-def search(p: SearchParams) -> dict[str, Any]:
-    resp = _run(build_request(p, size=PAGE_SIZE, offset=(p.page - 1) * PAGE_SIZE))
+def search(p: SearchParams, *, user_id: str, role: str) -> dict[str, Any]:
+    request = build_request(p, size=PAGE_SIZE, offset=(p.page - 1) * PAGE_SIZE)
+    identity = json.dumps([user_id, role, request, p.window_defaulted], sort_keys=True)
+    key = "cache:search:" + hashlib.sha256(identity.encode()).hexdigest()
+    try:
+        raw = cache().get(key)
+        if raw:
+            result = json.loads(raw)
+            if (isinstance(result, dict) and result.get("window") == _window_view(p)
+                    and result.get("page") == p.page and result.get("page_size") == PAGE_SIZE
+                    and isinstance(result.get("items"), list) and isinstance(result.get("total"), int)
+                    and isinstance(result.get("took_ms"), int)):
+                log.info("search cache hit")
+                return result
+    except (RedisError, ValueError, TypeError):
+        log.warning("search cache read failed")
+    log.info("search cache miss")
+    resp = _run(request)
     hits = resp["hits"]
-    return {
+    result = {
         "items": [{"id": h["_id"], **h["_source"]} for h in hits["hits"]],
         "total": hits["total"]["value"], "page": p.page, "page_size": PAGE_SIZE,
         "took_ms": resp["took"], "window": _window_view(p),
     }
+    if not resp.get("timed_out") and not resp.get("_shards", {}).get("failed") and hits["total"]["relation"] == "eq":
+        try:
+            cache().set(key, json.dumps(result), ex=60)
+        except RedisError:
+            log.warning("search cache write failed")
+    return result
 
 
 def get_log(log_id: str) -> dict[str, Any] | None:

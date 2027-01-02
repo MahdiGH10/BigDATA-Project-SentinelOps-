@@ -32,7 +32,7 @@ def _params(*, with_page: bool = True):
 def search_logs():
     try:
         params = _params()
-        result = search(params)
+        result = search(params, user_id=current_user.id, role=current_user.role)
     except SearchError as exc:
         return _error(400, "Bad Request", str(exc))
     except BackendError as exc:

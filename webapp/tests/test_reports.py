@@ -375,7 +375,8 @@ class TestHttp:
         assert client.post("/api/v1/reports/compliance", json={"kind": "monthly", "period": "2026-11"}).status_code == 403
 
     @pytest.mark.parametrize("body", [None, [], {}, {"kind": "weekly", "period": "2026-11"}, {"kind": "monthly"}, {"kind": "monthly", "period": "2027-01"}])
-    def test_a_bad_request_is_a_400_and_records_nothing(self, web, body):
+    def test_a_bad_request_is_a_400_and_records_nothing(self, web, body, monkeypatch):
+        monkeypatch.setattr("app.routes.reports.now", lambda: NOW)
         response = web[0]("analyst").post("/api/v1/reports/compliance", json=body)
         assert response.status_code == 400 and response.get_json()["error"] == "Bad Request"
         assert web[1]["reports"].count_documents({}) == 0
