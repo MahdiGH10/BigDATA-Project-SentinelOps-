@@ -21,6 +21,8 @@ def create_app(config: type = Config) -> Flask:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     from . import auth
+    from .sessions import RedisSessions
+    app.session_interface = RedisSessions()
     from .cli import reports_cli, users_cli
     from .routes import auth as auth_routes
     from .routes import alerts, docs, files, health, logs, ml, pages, reports, stats

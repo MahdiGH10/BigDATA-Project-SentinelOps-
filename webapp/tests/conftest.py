@@ -28,3 +28,23 @@ def mongo_db(monkeypatch):
     yield db
     client.drop_database(name)
     client.close()
+
+
+@pytest.fixture(autouse=True)
+def session_store(monkeypatch):
+    """Keep browser state local to each test, independent of the search cache."""
+    from app import sessions
+
+    class Store(dict):
+        def set(self, key, value, *, nx=False, xx=False, ex=None, keepttl=False):
+            if (nx and key in self) or (xx and key not in self):
+                return False
+            self[key] = value
+            return True
+
+        def delete(self, key):
+            self.pop(key, None)
+
+    store = Store()
+    monkeypatch.setattr(sessions, "cache", lambda: store)
+    return store

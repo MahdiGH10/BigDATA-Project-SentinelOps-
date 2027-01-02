@@ -11,7 +11,7 @@ import pytest
 from app import create_app
 from app.routes import pages
 from app.routes.pages import NAV
-from fakes import FakeCollection, session_cookie, signed_in
+from fakes import FakeCollection, signed_in
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
@@ -144,8 +144,8 @@ def test_history_page_and_menu(client):
 def test_kibana_page_embeds_only_the_saved_dashboard(client, origin, port, expected):
     client.application.config["KIBANA_PORT"] = port
     # This test visits several hosts and the test client files cookies per host (and mishandles IPv6 ones), so it sends the
-    # signed session cookie itself, from a client that keeps no cookie jar.
-    cookie = {"Cookie": f"session={session_cookie(client.application, client.user)}"}
+    # session cookie itself, from a client that keeps no cookie jar.
+    cookie = {"Cookie": "session=" + client.get_cookie("session").value}
     response = client.application.test_client(use_cookies=False).get(
         "/kibana?period=15m", base_url=origin, headers={**BROWSER, **cookie})
     html = response.get_data(as_text=True)

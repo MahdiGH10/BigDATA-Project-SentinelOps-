@@ -8,7 +8,7 @@ Keep account checks and CSRF enforcement. Fail closed on Redis errors, returning
 503 for session-dependent requests. Keep public health checks available.
 
 Scope: this brief, webapp/app/{__init__,auth,config,sessions}.py,
-webapp/tests/{conftest,test_sessions}.py. Rate limiting follows separately.
+webapp/tests/{conftest,test_sessions,test_pages}.py. Rate limiting follows separately.
 
 ## Done when
 

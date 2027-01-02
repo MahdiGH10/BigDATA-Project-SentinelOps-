@@ -16,6 +16,7 @@ from urllib.parse import quote
 
 from flask import Flask, Response, g, jsonify, redirect, render_template, request, session, url_for
 from flask_login import LoginManager, UserMixin, current_user, login_user, logout_user
+from redis.exceptions import RedisError
 
 from . import access, users
 from .users import UsersUnavailable
@@ -99,7 +100,7 @@ def _csrf_valid() -> bool:
 
 def sign_in(user: User) -> str:
     """Start a fresh session (no fixation) for the user and return the new CSRF token."""
-    session.clear()
+    session.revoke()
     login_user(user, remember=False)
     session.permanent = True
     return csrf_token()
@@ -107,7 +108,7 @@ def sign_in(user: User) -> str:
 
 def sign_out() -> None:
     logout_user()
-    session.clear()
+    session.revoke()
 
 
 # ---- redirects ----------------------------------------------------------------------------------------------
@@ -200,6 +201,15 @@ def init_app(app: Flask) -> None:
         raise RuntimeError("FLASK_SECRET_KEY must be a random value of at least 32 characters outside APP_ENV=dev")
     login_manager.init_app(app)
     login_manager.session_protection = "basic"
+    @app.before_request
+    def check_session_store():
+        if session.unavailable and request.endpoint != "health.health":
+            return jsonify(error="Service Unavailable", detail="Session store unavailable"), 503
+
+    @app.errorhandler(RedisError)
+    def session_store_error(exc):
+        return jsonify(error="Service Unavailable", detail="Session store unavailable"), 503
+
     app.before_request(enforce_access)
     app.after_request(no_store)
 
